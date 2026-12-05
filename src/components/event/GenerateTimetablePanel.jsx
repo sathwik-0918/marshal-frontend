@@ -94,7 +94,16 @@ export default function GenerateTimetablePanel({ form, onCreated }) {
   async function handleUseOption() {
     setCreating(true); setError(null);
     try {
-      const created = await apiFetch('/api/schedules/generate/confirm', { method: 'POST', body: JSON.stringify({ ...form, specTitle: spec?.title, referenceEntries: activeEntries }) });
+      const created = await apiFetch('/api/schedules/generate/confirm', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...form,
+          spec,
+          specTitle: spec?.title,
+          referenceEntries: activeEntries,
+          constraints: refined?.all_constraints || [],
+        }),
+      });
       onCreated(created.schedule._id);
     } catch (err) {
       setError(err.message);

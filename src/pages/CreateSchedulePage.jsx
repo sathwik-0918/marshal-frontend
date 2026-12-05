@@ -31,6 +31,7 @@ export default function CreateSchedulePage() {
   const [referenceEntries, setReferenceEntries] = useState([]);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [detectedScheduleType, setDetectedScheduleType] = useState('');
+  const [extractionWarning, setExtractionWarning] = useState('');
   const [additionalNotes, setAdditionalNotes] = useState('');
   const [orgContext, setOrgContext] = useState({});
   const [reviewCursor, setReviewCursor] = useState(0);
@@ -69,6 +70,7 @@ export default function CreateSchedulePage() {
       setRows(data.rows);
       setReferenceEntries(data.referenceEntries || []);
       setDetectedScheduleType(data.detectedScheduleType || '');
+      setExtractionWarning(data.extractionWarning || '');
       setAdditionalNotes(data.additionalNotes || '');
       setOrgContext(data.orgContext || {});
       setForm((f) => ({ ...f, startDate: f.startDate || data.suggested?.startDate || '', endDate: f.endDate || data.suggested?.endDate || '' }));
@@ -125,7 +127,9 @@ export default function CreateSchedulePage() {
   }
 
   function resetFileState() {
-    setFile(null); setRows([]); setReferenceEntries([]); setDetectedScheduleType(''); setAdditionalNotes(''); setOrgContext({}); setFileStep('select');
+    setFile(null); setRows([]); setReferenceEntries([]);
+    setDetectedScheduleType(''); setExtractionWarning(''); setAdditionalNotes(''); setOrgContext({});
+    setFileStep('select');
   }
 
   return (
@@ -191,6 +195,12 @@ export default function CreateSchedulePage() {
             {(orgContext.orgName || orgContext.department || orgContext.academicTerm || orgContext.location) && (
               <div className="mb-4 rounded-sm bg-panel-raised px-3 py-2 text-xs text-mist">
                 {[orgContext.orgName, orgContext.department, orgContext.academicTerm, orgContext.location].filter(Boolean).join(' · ')}
+              </div>
+            )}
+
+            {extractionWarning && (
+              <div className="mb-3 rounded-sm border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+                {extractionWarning}
               </div>
             )}
 

@@ -6,7 +6,7 @@ import Panel from '../components/primitives/Panel';
 import Button from '../components/primitives/Button';
 import LiveNowSection from '../components/event/LiveNowSection';
 import UpcomingList from '../components/event/UpcomingList';
-import ScheduleTimeline from '../components/event/ScheduleTimeline';
+import ScheduleAgenda from '../components/event/ScheduleAgenda';
 import ExamTimetableView from '../components/event/ExamTimetableView';
 import ReferenceScheduleView from '../components/event/ReferenceScheduleView';
 import PrivateAccessGate from '../components/event/PrivateAccessGate';
@@ -40,6 +40,8 @@ export default function EventPage() {
   const [editingDependenciesFor, setEditingDependenciesFor] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [changes, setChanges] = useState({});
+  const [removedItems, setRemovedItems] = useState([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,12 +52,23 @@ export default function EventPage() {
         const scheduleRes = await apiFetch(`/api/schedules/${eventId}${query}`);
         const activitiesRes = await apiFetch(`/api/schedules/${eventId}/activities${query}`);
         const referenceEntriesRes = await apiFetch(`/api/schedules/${eventId}/reference-entries${query}`);
+        let changeMap = {};
+        let removedList = [];
+        try {
+          const changesRes = await apiFetch(`/api/schedules/${eventId}/changes${query}`);
+          changeMap = changesRes?.changes || {};
+          removedList = changesRes?.removed || [];
+        } catch {
+          // Change history is an enhancement - never block the schedule on it.
+        }
         if (cancelled) return;
         setSchedule(scheduleRes.schedule);
         setViewerRole(scheduleRes.viewerRole);
         setViewerId(scheduleRes.viewerId);
         setActivities(activitiesRes);
         setReferenceEntries(referenceEntriesRes);
+        setChanges(changeMap);
+        setRemovedItems(removedList);
         setStatus('ready');
       } catch (err) {
         if (cancelled) return;
@@ -120,18 +133,18 @@ export default function EventPage() {
       <div className="space-y-6">
         <PendingProposals scheduleId={eventId} canDecide={canEdit} onDecided={() => setRefreshTick((t) => t + 1)} />
 
-        {hasReferenceEntries && <ReferenceScheduleView referenceEntries={referenceEntries} />}
-        {isExamLike && hasActivities && <ExamTimetableView activities={activities} />}
+        {hasReferenceEntries && <ReferenceScheduleView referenceEntries={referenceEntries} schedule={schedule} changes={changes} />}
+        {isExamLike && hasActivities && <ExamTimetableView activities={activities} schedule={schedule} changes={changes} removed={removedItems} />}
         {hasActivities && !isExamLike && (
           <>
             <section>
               <h2 className="mb-3 text-sm font-medium text-mist">Happening now</h2>
               <LiveNowSection activities={liveNow} viewerId={viewerId} />
             </section>
-            <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="md:col-span-1"><UpcomingList activities={upcoming} /></div>
-              <div className="md:col-span-2">
-                <div className="mb-3 flex items-center justify-between">
+            <section className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+              <div className="lg:col-span-1"><UpcomingList activities={upcoming} /></div>
+              <div className="min-w-0 lg:col-span-3">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   {isMember ? (
                     <div className="flex items-center gap-2">
                       <Button size="sm" variant={view === 'event' ? 'primary' : 'secondary'} onClick={() => setView('event')}>Event schedule</Button>
@@ -148,8 +161,11 @@ export default function EventPage() {
                     </div>
                   )}
                 </div>
-                <ScheduleTimeline
+                <ScheduleAgenda
                   activities={isMember ? visibleActivities : activities}
+                  schedule={schedule}
+                  changes={changes}
+                  removed={view === 'mine' ? [] : removedItems}
                   canEdit={canEdit}
                   onManageStakeholders={setEditingStakeholdersFor}
                   onManageDependencies={setEditingDependenciesFor}

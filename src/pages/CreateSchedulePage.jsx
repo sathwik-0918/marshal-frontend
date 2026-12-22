@@ -6,7 +6,7 @@ import Button from '../components/primitives/Button';
 import CsvPreviewRow, { validateRowClientSide } from '../components/event/CsvPreviewRow';
 import ReferenceEntryRow from '../components/event/ReferenceEntryRow';
 import ScheduleTypeGuide from '../components/event/ScheduleTypeGuide';
-import GenerateTimetablePanel from '../components/event/GenerateTimetablePanel';
+import RequirementsHub from '../components/event/RequirementsHub';
 import { useApi } from '../hooks/useApi';
 
 const CATEGORIES = ['tournament', 'fest', 'campaign', 'project', 'meeting', 'personal', 'other'];
@@ -18,20 +18,16 @@ export default function CreateSchedulePage() {
   const navigate = useNavigate();
   const apiFetch = useApi();
   const [mode, setMode] = useState('manual'); // 'manual' | 'file' | 'document' | 'generate'
-
   const [form, setForm] = useState({ name: '', description: '', category: 'other', visibility: 'private', startDate: '', endDate: '', location: '' });
   const update = (field, value) => setForm((f) => ({ ...f, [field]: value }));
-
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
-
   const [fileStep, setFileStep] = useState('select');
   const [file, setFile] = useState(null);
   const [rows, setRows] = useState([]);
   const [referenceEntries, setReferenceEntries] = useState([]);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [detectedScheduleType, setDetectedScheduleType] = useState('');
-  const [extractionWarning, setExtractionWarning] = useState('');
   const [additionalNotes, setAdditionalNotes] = useState('');
   const [orgContext, setOrgContext] = useState({});
   const [reviewCursor, setReviewCursor] = useState(0);
@@ -70,7 +66,6 @@ export default function CreateSchedulePage() {
       setRows(data.rows);
       setReferenceEntries(data.referenceEntries || []);
       setDetectedScheduleType(data.detectedScheduleType || '');
-      setExtractionWarning(data.extractionWarning || '');
       setAdditionalNotes(data.additionalNotes || '');
       setOrgContext(data.orgContext || {});
       setForm((f) => ({ ...f, startDate: f.startDate || data.suggested?.startDate || '', endDate: f.endDate || data.suggested?.endDate || '' }));
@@ -84,7 +79,6 @@ export default function CreateSchedulePage() {
 
   const validCount = rows.filter((r) => validateRowClientSide(r).length === 0).length;
   const hasAnythingToImport = validCount > 0 || referenceEntries.length > 0;
-
   const issues = [
     ...rows.flatMap((r, i) => [
       ...validateRowClientSide(r).map((msg) => ({ id: `row-${i}`, severity: 'error', msg })),
@@ -127,9 +121,7 @@ export default function CreateSchedulePage() {
   }
 
   function resetFileState() {
-    setFile(null); setRows([]); setReferenceEntries([]);
-    setDetectedScheduleType(''); setExtractionWarning(''); setAdditionalNotes(''); setOrgContext({});
-    setFileStep('select');
+    setFile(null); setRows([]); setReferenceEntries([]); setDetectedScheduleType(''); setAdditionalNotes(''); setOrgContext({}); setFileStep('select');
   }
 
   return (
@@ -139,14 +131,12 @@ export default function CreateSchedulePage() {
           @keyframes marshalReviewPulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(227,72,72,0.7); } 50% { box-shadow: 0 0 0 2px rgba(227,72,72,0.2); } }
           .marshal-review-highlight { animation: marshalReviewPulse 0.5s ease-in-out 2; }
         `}</style>
-
         <div className="mb-4 flex gap-2">
           <Button size="sm" variant={mode === 'manual' ? 'primary' : 'secondary'} onClick={() => { setMode('manual'); resetFileState(); }}>Create manually</Button>
           <Button size="sm" variant={mode === 'file' ? 'primary' : 'secondary'} onClick={() => { setMode('file'); resetFileState(); }}>Create from CSV</Button>
           <Button size="sm" variant={mode === 'document' ? 'primary' : 'secondary'} onClick={() => { setMode('document'); resetFileState(); }}>Import existing schedule</Button>
           <Button size="sm" variant={mode === 'generate' ? 'primary' : 'secondary'} onClick={() => { setMode('generate'); resetFileState(); }}>Create from requirements</Button>
         </div>
-
         {mode === 'manual' && (
           <Panel>
             <form onSubmit={handleManualSubmit} className="space-y-4">
@@ -166,15 +156,9 @@ export default function CreateSchedulePage() {
             </form>
           </Panel>
         )}
-
         {mode === 'generate' && (
-          <Panel>
-            <h2 className="text-sm font-medium mb-3">Schedule name</h2>
-            <input className={inputClass + ' mb-4'} value={form.name} onChange={(e) => update('name', e.target.value)} placeholder="e.g. CSM-III-C Weekly Timetable" />
-            <GenerateTimetablePanel form={form} onCreated={(id) => navigate(`/events/${id}`)} />
-          </Panel>
+          <RequirementsHub form={form} update={update} onCreated={(id) => navigate(`/events/${id}`)} />
         )}
-
         {(mode === 'file' || mode === 'document') && fileStep === 'select' && (
           <Panel>
             {mode === 'document' && <ScheduleTypeGuide />}
@@ -188,7 +172,6 @@ export default function CreateSchedulePage() {
             <Button variant="primary" onClick={handlePreview} disabled={!file || previewLoading}>{previewLoading ? 'Reading…' : 'Preview'}</Button>
           </Panel>
         )}
-
         {(mode === 'file' || mode === 'document') && fileStep === 'preview' && (
           <Panel>
             {detectedScheduleType && <div className="mb-3 rounded-sm bg-panel-raised px-3 py-2 text-sm">Detected: <span className="font-medium">{detectedScheduleType}</span></div>}
@@ -197,13 +180,6 @@ export default function CreateSchedulePage() {
                 {[orgContext.orgName, orgContext.department, orgContext.academicTerm, orgContext.location].filter(Boolean).join(' · ')}
               </div>
             )}
-
-            {extractionWarning && (
-              <div className="mb-3 rounded-sm border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
-                {extractionWarning}
-              </div>
-            )}
-
             {(errorCount > 0 || warningCount > 0) && (
               <button onClick={reviewNext} className="mb-3 flex w-full items-center justify-between rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-sm hover:bg-warning/20">
                 <span>
@@ -214,7 +190,6 @@ export default function CreateSchedulePage() {
                 <span className="underline text-mist">Click to review</span>
               </button>
             )}
-
             <h2 className="text-sm font-medium mb-3">Schedule details</h2>
             <div className="space-y-3 mb-5">
               <div><label className={labelClass}>Name *</label><input className={inputClass} value={form.name} onChange={(e) => update('name', e.target.value)} placeholder="e.g. VBIT Cultural Fest 2026" /></div>
@@ -227,7 +202,6 @@ export default function CreateSchedulePage() {
                 <div><label className={labelClass}>End date</label><input type="date" className={inputClass} value={form.endDate} onChange={(e) => update('endDate', e.target.value)} /></div>
               </div>
             </div>
-
             {rows.length > 0 && (
               <>
                 <h2 className="text-sm font-medium mb-1">Activities ({validCount} of {rows.length} ready)</h2>
@@ -240,26 +214,22 @@ export default function CreateSchedulePage() {
                 </div>
               </>
             )}
-
             {referenceEntries.length > 0 && (
               <>
                 <h2 className="text-sm font-medium mb-1">Reference entries ({referenceEntries.length} found)</h2>
                 <div className="space-y-2 mb-4 max-h-[30vh] overflow-y-auto">
                   {referenceEntries.map((entry, i) => (
-                    <ReferenceEntryRow key={i} id={`ref-${i}`} entry={entry}
-                      onRemove={() => setReferenceEntries((prev) => prev.filter((_, idx) => idx !== i))} />
+                    <ReferenceEntryRow key={i} id={`ref-${i}`} entry={entry} onRemove={() => setReferenceEntries((prev) => prev.filter((_, idx) => idx !== i))} />
                   ))}
                 </div>
               </>
             )}
-
             {mode === 'document' && (
               <div className="mb-4">
                 <label className={labelClass}>Rules & notes (saved as searchable knowledge)</label>
                 <textarea className={inputClass} rows={4} value={additionalNotes} onChange={(e) => setAdditionalNotes(e.target.value)} placeholder="Nothing extracted" />
               </div>
             )}
-
             {error && <p className="text-sm text-critical mb-3">{error}</p>}
             <div className="flex gap-2">
               <Button variant="primary" onClick={handleFileConfirm} disabled={submitting || !hasAnythingToImport}>{submitting ? 'Creating…' : 'Create schedule'}</Button>

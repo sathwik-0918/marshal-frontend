@@ -1,56 +1,263 @@
-import { useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
+import { Coffee, Cookie, Moon, Utensils } from 'lucide-react';
+import useNow from '../../hooks/useNow';
 import { parseMetadata, WEEKDAY_ORDER, MEAL_ORDER, TODAY_WEEKDAY } from '../../utils/referenceEntry';
+import { badgeFor, buildChangeFeed, formatChangeValue, splitMenuItems } from '../../utils/scheduleChanges';
+import { ChangeChip, ChangeDetail, ChangeFeed } from './ChangeMarks';
 
-// Presentational only - for highlighting which meal card glows "NOW".
-// Not authoritative data; the document itself states no exact times.
+// Presentational only - for the "NOW serving" glow. The document itself states no exact times.
 const MEAL_WINDOWS = { Breakfast: [360, 600], Lunch: [720, 900], Snacks: [960, 1080], Dinner: [1140, 1320] };
+const MEAL_ICONS = { Breakfast: Coffee, Lunch: Utensils, Snacks: Cookie, Dinner: Moon };
+// Deliberately conservative: only words that unambiguously mean non-veg. No "veg" label is ever shown.
+const NON_VEG = /\b(?:chicken|mutton|lamb|fish|eggs?|omelette|omelet|prawns?|shrimp|crab|beef|pork|bacon|sausage|tuna)\b/i;
+const PLACEHOLDER = /^(?:x{2,}|\?+|-+|tbd|tba|to be announced|n\/a)$/i;
+const GLOW_CSS = `
+  @keyframes marshalPulseGlow {
+    0%, 100% { box-shadow: 0 0 0 1px rgba(227,167,46,0.6), 0 0 12px 2px rgba(227,167,46,0.25); }
+    50% { box-shadow: 0 0 0 1px rgba(227,167,46,0.9), 0 0 20px 6px rgba(227,167,46,0.45); }
+  }
+  .marshal-current-slot { animation: marshalPulseGlow 2.4s ease-in-out infinite; }
+`;
 
-export default function WeeklyMenuView({ entries }) {
-  const [selectedDay, setSelectedDay] = useState(TODAY_WEEKDAY);
-  const days = WEEKDAY_ORDER.filter((d) => entries.some((e) => e.weekday === d));
-  const dayEntries = entries
-    .filter((e) => e.weekday === selectedDay)
-    .map((e) => ({ ...e, meta: parseMetadata(e.metadata) }))
-    .sort((a, b) => MEAL_ORDER.indexOf(a.title) - MEAL_ORDER.indexOf(b.title));
-  const now = new Date();
+const mealRank = (m) => { const i = MEAL_ORDER.indexOf(m); return i === -1 ? 99 : i; };
+
+function mealName(title) {
+  const t = String(title || '').trim();
+  const known = MEAL_ORDER.find((m) => m.toLowerCase() === t.toLowerCase());
+  if (known) return known;
+  return /^snack$/i.test(t) ? 'Snacks' : t;
+}
+
+function prettyItem(item) {
+  const s = item.replace(/\s*\/\s*/g, ' / ').replace(/\s+/g, ' ').trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function itemsOf(entry) {
+  const meta = parseMetadata(entry.metadata);
+  return splitMenuItems(meta.menu || entry.description || '');
+}
+
+const asItems = (field, value) => {
+  const text = formatChangeValue(field, value);
+  return text === '—' ? [] : splitMenuItems(text);
+};
+
+/** What the menu change did, item by item: which dishes were added and which were dropped. */
+function menuDiff(badge) {
+  if (!badge || badge.kind !== 'changed') return null;
+  const menuChange = badge.items.find((x) => x.field === 'metadata' || x.field === 'description');
+  if (!menuChange) return null;
+  const before = asItems(menuChange.field, menuChange.from);
+  const after = asItems(menuChange.field, menuChange.to);
+  const has = (list, x) => list.some((y) => y.toLowerCase() === x.toLowerCase());
+  return {
+    added: new Set(after.filter((x) => !has(before, x)).map((x) => x.toLowerCase())),
+    removed: before.filter((x) => !has(after, x)),
+    others: badge.items.filter((x) => x !== menuChange),
+  };
+}
+
+function MenuCell({ cell, badge }) {
+  const diff = menuDiff(badge);
+  return (
+    <div className="space-y-1">
+      {cell.items.length === 0 ? (
+        <p className="text-xs italic text-mist/60">Not listed</p>
+      ) : (
+        <ul className="space-y-0.5">
+          {cell.items.map((raw, i) => {
+            if (PLACEHOLDER.test(raw)) {
+              return <li key={`ph-${i}`} className="pl-3 text-xs italic text-mist/60">To be announced</li>;
+            }
+            const nonVeg = NON_VEG.test(raw);
+            const isNew = diff?.added.has(raw.toLowerCase());
+            return (
+              <li key={`${raw}-${i}`} className={`flex items-start gap-1.5 text-xs leading-snug ${isNew ? 'text-success' : 'text-chalk/90'}`}>
+                <span
+                  title={nonVeg ? 'Non-veg' : undefined}
+                  className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${nonVeg ? 'bg-critical' : 'bg-transparent'}`}
+                />
+                <span>
+                  {prettyItem(raw)}
+                  {isNew && <span className="ml-1 text-[10px] font-medium uppercase">new</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {diff?.removed.length > 0 && (
+        <p className="text-[11px] text-mist line-through opacity-70">{diff.removed.map(prettyItem).join(', ')}</p>
+      )}
+      {diff?.others.length > 0 && <ChangeDetail badge={{ kind: 'changed', items: diff.others }} />}
+      {badge?.kind === 'changed' && !diff && <ChangeDetail badge={badge} />}
+    </div>
+  );
+}
+
+export default function WeeklyMenuView({ entries, schedule, changes }) {
+  const now = useNow();
   const nowMin = now.getHours() * 60 + now.getMinutes();
+  const [mode, setMode] = useState('week');
+  const [pickedDay, setPickedDay] = useState(TODAY_WEEKDAY);
+
+  const days = useMemo(() => WEEKDAY_ORDER.filter((d) => entries.some((e) => e.weekday === d)), [entries]);
+  const meals = useMemo(
+    () => [...new Set(entries.map((e) => mealName(e.title)))].sort((a, b) => mealRank(a) - mealRank(b) || a.localeCompare(b)),
+    [entries]
+  );
+
+  // (day|meal) -> merged cell. Duplicates for the same slot merge instead of one silently hiding the other.
+  const grid = useMemo(() => {
+    const map = new Map();
+    entries.forEach((e) => {
+      const key = `${e.weekday}|${mealName(e.title)}`;
+      const cell = map.get(key) || { entries: [], items: [], hasPlaceholder: false };
+      cell.entries.push(e);
+      itemsOf(e).forEach((item) => {
+        if (PLACEHOLDER.test(item)) {
+          if (!cell.hasPlaceholder) { cell.hasPlaceholder = true; cell.items.push(item); }
+        } else if (!cell.items.some((x) => x.toLowerCase() === item.toLowerCase())) {
+          cell.items.push(item);
+        }
+      });
+      map.set(key, cell);
+    });
+    return map;
+  }, [entries]);
+
+  const feedRows = useMemo(
+    () => buildChangeFeed({
+      changes, removed: [], entities: entries, schedule,
+      labelOf: (e) => `${e.weekday} · ${mealName(e.title)}`,
+    }),
+    [changes, entries, schedule]
+  );
+
+  const anyNonVeg = useMemo(() => entries.some((e) => itemsOf(e).some((i) => NON_VEG.test(i))), [entries]);
+
+  if (days.length === 0) return <p className="text-sm text-mist">No menu entries.</p>;
+
+  const day = days.includes(pickedDay) ? pickedDay : days[0];
+  const isServing = (meal) => {
+    const w = MEAL_WINDOWS[meal];
+    return Boolean(w) && nowMin >= w[0] && nowMin < w[1];
+  };
+  const cellBadge = (cell) => cell.entries.map((e) => badgeFor(e, schedule, changes)).find(Boolean) || null;
 
   return (
-    <div>
-      <style>{`
-        @keyframes marshalPulseGlow {
-          0%, 100% { box-shadow: 0 0 0 1px rgba(227,167,46,0.6), 0 0 12px 2px rgba(227,167,46,0.25); }
-          50% { box-shadow: 0 0 0 1px rgba(227,167,46,0.9), 0 0 20px 6px rgba(227,167,46,0.45); }
-        }
-        .marshal-current-slot { animation: marshalPulseGlow 2.4s ease-in-out infinite; }
-      `}</style>
-
-      <div className="mb-3 flex gap-1 overflow-x-auto">
-        {days.map((day) => (
-          <button key={day} onClick={() => setSelectedDay(day)} className={`shrink-0 rounded-sm px-3 py-1.5 text-xs ${selectedDay === day ? 'bg-amber text-ink' : 'bg-panel-raised text-mist hover:text-chalk'}`}>
-            {day.slice(0, 3)}
-          </button>
-        ))}
+    <div className="space-y-3">
+      <style>{GLOW_CSS}</style>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-1.5">
+          {['week', 'day'].map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={`rounded-sm px-2.5 py-1 text-xs ${mode === m ? 'bg-amber text-ink' : 'bg-panel-raised text-mist hover:text-chalk'}`}
+            >
+              {m === 'week' ? 'Week at a glance' : 'Single day'}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-3 text-[11px] text-mist">
+          {anyNonVeg && <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-critical" /> Non-veg</span>}
+          <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-info" /> Updated</span>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {dayEntries.map((entry) => {
-          const window = MEAL_WINDOWS[entry.title];
-          const isCurrent = selectedDay === TODAY_WEEKDAY && window && nowMin >= window[0] && nowMin < window[1];
-          const items = (entry.meta.menu || entry.description || '').split(',').map((s) => s.trim()).filter(Boolean);
-          return (
-            <div key={entry._id} className={`rounded-md p-3 ${isCurrent ? 'marshal-current-slot bg-amber/10 border border-amber' : 'bg-panel-raised border border-border'}`}>
-              <div className="mb-1.5 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">{entry.title}</h3>
-                {isCurrent && <span className="text-[10px] font-medium text-amber">NOW</span>}
+      <ChangeFeed rows={feedRows} label="Menu changes" />
+
+      {mode === 'week' ? (
+        <div className="overflow-x-auto rounded-md border border-border bg-panel">
+          <div
+            className="grid"
+            style={{ gridTemplateColumns: `104px repeat(${days.length}, minmax(150px, 1fr))`, minWidth: 104 + days.length * 150 }}
+          >
+            <div className="border-b border-border p-2" />
+            {days.map((d) => (
+              <div
+                key={d}
+                className={`border-b border-l border-border p-2 text-center text-xs font-medium ${d === TODAY_WEEKDAY ? 'bg-amber/10 text-amber' : 'text-mist'}`}
+              >
+                {d.slice(0, 3)}
+                {d === TODAY_WEEKDAY && <span className="ml-1 text-[10px]">TODAY</span>}
               </div>
-              {items.length > 0 ? (
-                <ul className="space-y-0.5 text-xs text-mist">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
-              ) : <p className="text-xs text-mist">Not listed in the uploaded document.</p>}
-            </div>
-          );
-        })}
-      </div>
+            ))}
+            {meals.map((meal) => {
+              const Icon = MEAL_ICONS[meal] || Utensils;
+              return (
+                <Fragment key={meal}>
+                  <div className="sticky left-0 z-10 flex items-start gap-1.5 border-b border-border bg-panel p-2 text-xs font-semibold">
+                    <Icon size={13} className="mt-0.5 text-mist" />{meal}
+                  </div>
+                  {days.map((d) => {
+                    const cell = grid.get(`${d}|${meal}`);
+                    const today = d === TODAY_WEEKDAY;
+                    const badge = cell ? cellBadge(cell) : null;
+                    return (
+                      <div
+                        key={`${d}-${meal}`}
+                        className={`border-b border-l border-border p-2 ${today ? 'bg-amber/5' : ''} ${today && isServing(meal) ? 'marshal-current-slot' : ''}`}
+                      >
+                        {cell ? (
+                          <>
+                            {badge && <div className="mb-1"><ChangeChip badge={badge} /></div>}
+                            <MenuCell cell={cell} badge={badge} />
+                          </>
+                        ) : (
+                          <span className="text-xs text-mist/40">—</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </Fragment>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div className="mb-3 flex gap-1 overflow-x-auto">
+            {days.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setPickedDay(d)}
+                className={`shrink-0 rounded-sm px-3 py-1.5 text-xs ${day === d ? 'bg-amber text-ink' : 'bg-panel-raised text-mist hover:text-chalk'}`}
+              >
+                {d.slice(0, 3)}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {meals.map((meal) => {
+              const cell = grid.get(`${day}|${meal}`);
+              if (!cell) return null;
+              const Icon = MEAL_ICONS[meal] || Utensils;
+              const live = day === TODAY_WEEKDAY && isServing(meal);
+              const badge = cellBadge(cell);
+              return (
+                <div
+                  key={meal}
+                  className={`rounded-md border p-3 ${live ? 'marshal-current-slot border-amber bg-amber/10' : 'border-border bg-panel-raised'}`}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Icon size={14} className="text-mist" />{meal}</h3>
+                    <div className="flex items-center gap-2">
+                      <ChangeChip badge={badge} />
+                      {live && <span className="text-[10px] font-medium text-amber">NOW</span>}
+                    </div>
+                  </div>
+                  <MenuCell cell={cell} badge={badge} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

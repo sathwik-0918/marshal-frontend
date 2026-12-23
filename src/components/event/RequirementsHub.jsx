@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Panel from '../primitives/Panel';
 import GenerateTimetablePanel from './GenerateTimetablePanel';
 import GenerateExamPanel from './GenerateExamPanel';
+import GenerateStructuredPanel from './GenerateStructuredPanel';
 
 // Only a type with a working generator gets a `panel`. Add a new type here
 // the day its generator actually exists - everything else renders as a
@@ -10,13 +11,13 @@ const REQUIREMENT_TYPES = [
   { id: 'class', label: 'Class Timetable', panel: GenerateTimetablePanel },
   { id: 'multi_section', label: 'Multi-Section Timetable', panel: GenerateTimetablePanel },
   { id: 'exam', label: 'Exam Timetable', panel: GenerateExamPanel },
-  { id: 'academic_calendar', label: 'Academic Calendar' },
-  { id: 'crt', label: 'CRT / Training Program' },
-  { id: 'mess', label: 'Hostel / Mess Menu' },
-  { id: 'sports', label: 'Sports / Event Schedule' },
-  { id: 'project', label: 'Project / Work Schedule' },
-  { id: 'cultural', label: 'Cultural / College Events' },
-  { id: 'custom', label: 'Custom / Other' },
+  { id: 'academic_calendar', label: 'Academic Calendar', panel: GenerateStructuredPanel },
+  { id: 'crt', label: 'CRT / Training Program', panel: GenerateStructuredPanel },
+  { id: 'mess', label: 'Hostel / Mess Menu', panel: GenerateStructuredPanel },
+  { id: 'sports', label: 'Sports / Event Schedule', panel: GenerateStructuredPanel },
+  { id: 'project', label: 'Project / Work Schedule', panel: GenerateStructuredPanel },
+  { id: 'cultural', label: 'Cultural / College Events', panel: GenerateStructuredPanel },
+  { id: 'custom', label: 'Custom / Other', panel: GenerateStructuredPanel },
 ];
 
 const inputClass = 'w-full rounded-sm border border-border bg-panel-raised px-3 py-2 text-sm text-chalk';
@@ -64,7 +65,7 @@ export default function RequirementsHub({ form, update, onCreated }) {
         <label className={labelClass}>Schedule name</label>
         <input className={inputClass} value={form.name} onChange={(e) => update('name', e.target.value)} placeholder="e.g. CSM-III-C Weekly Timetable" />
       </div>
-      <ActivePanel form={form} onCreated={onCreated} />
+      <ActivePanel form={form} onCreated={onCreated} typeId={active.id} />
     </Panel>
   );
 }

@@ -1,4 +1,4 @@
-import { formatFieldLabel, formatFieldValue } from './formatChange';
+﻿import { formatFieldLabel, formatFieldValue } from './formatChange';
 
 // Rows created within 10 minutes of the schedule itself are "the original import",
 // not later additions - otherwise every row of a fresh schedule would say NEW.
@@ -48,9 +48,9 @@ export function formatChangeValue(field, value) {
   if (Array.isArray(value)) {
     const menuLine = value.find((line) => /^\s*menu\s*:/i.test(String(line)));
     const text = menuLine ? String(menuLine).replace(/^\s*menu\s*:\s*/i, '') : value.join('; ');
-    return text || '—';
+    return text || 'â€”';
   }
-  if (value === undefined || value === null || value === '') return '—';
+  if (value === undefined || value === null || value === '') return 'â€”';
   if (field === 'durationMinutes') return `${value} min`;
   if (field === 'startDate' || field === 'endDate') {
     const d = new Date(value);
@@ -80,10 +80,16 @@ export function splitMenuItems(text) {
   return items;
 }
 
+/** "Original" rows are those made with the first row, not with the schedule record. */
+export function makeChangeBaseline(schedule, entities) {
+  const times = (entities || []).map((e) => new Date(e.createdAt).getTime()).filter((t) => !Number.isNaN(t));
+  if (!schedule || !times.length) return schedule;
+  return { ...schedule, changeBaseline: Math.min(...times) };
+}
+
 export function isAddedLater(entity, schedule, now = Date.now()) {
-  if (!entity?.createdAt || !schedule?.createdAt) return false;
-  const created = new Date(entity.createdAt).getTime();
-  const base = new Date(schedule.createdAt).getTime();
+  const created = new Date(entity?.createdAt).getTime();
+  const base = new Date(schedule?.changeBaseline ?? schedule?.createdAt).getTime();
   if (Number.isNaN(created) || Number.isNaN(base)) return false;
   return created - base > NEW_ENTITY_GRACE_MS && now - created < RECENT_WINDOW_MS;
 }
@@ -106,11 +112,13 @@ export function buildChangeFeed({ changes, removed, entities, schedule, labelOf 
     const entity = byId.get(id);
     if (entity && c?.items?.length) rows.push({ id, kind: 'changed', title: label(entity), at: c.at, items: c.items });
   });
-  list.forEach((e) => {
-    if (isAddedLater(e, schedule) && !changes?.[String(e._id)]) {
-      rows.push({ id: String(e._id), kind: 'added', title: label(e), at: e.createdAt, items: [] });
-    }
-  });
+  const added = list.filter((e) => isAddedLater(e, schedule) && !changes?.[String(e._id)]);
+  if (added.length > 3) {
+    const at = added.map((e) => e.createdAt).sort((a, b) => new Date(b) - new Date(a))[0];
+    rows.push({ id: 'added-group', kind: 'added', title: `${added.length} new items`, at, items: [] });
+  } else {
+    added.forEach((e) => rows.push({ id: String(e._id), kind: 'added', title: label(e), at: e.createdAt, items: [] }));
+  }
   (removed || []).forEach((r) => {
     rows.push({ id: `removed-${r.id}`, kind: 'removed', title: r.title, at: r.at, items: [], was: r.scheduledStart });
   });

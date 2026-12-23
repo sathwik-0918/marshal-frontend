@@ -3,9 +3,10 @@ import { AlertTriangle, Clock, GitBranch, LayoutGrid, List, MapPin, Search, Star
 import StatusBadge from '../primitives/StatusBadge';
 import useNow from '../../hooks/useNow';
 import { formatTime, getCurrentActivities } from '../../utils/scheduleTime';
-import { badgeFor, buildChangeFeed, dateFromKey, formatClock, localDateKey } from '../../utils/scheduleChanges';
+import { badgeFor, buildChangeFeed, dateFromKey, formatClock, localDateKey, makeChangeBaseline } from '../../utils/scheduleChanges';
 import { buildCategoryResolver, findVenueClashes, groupByDaySlot, naturalCompare } from '../../utils/activityGrouping';
 import { ChangeChip, ChangeDetail, ChangeFeed } from './ChangeMarks';
+import ScheduleVisual from './ScheduleVisual';
 
 const GLOW_CSS = `
   @keyframes marshalPulseGlow {
@@ -89,7 +90,25 @@ function ActivityCard({
   );
 }
 
-/** Venues across, time down. Block height = duration, so parallel matches and clashes are visible at a glance. */
+/** Side-by-side lanes for overlapping blocks in one venue (interval partitioning). */
+function assignLanes(blocks) {
+  let cluster = [];
+  let ends = [];
+  let clusterEnd = 0;
+  const flush = () => { cluster.forEach((b) => { b.lanes = ends.length; }); cluster = []; ends = []; };
+  [...blocks].sort((a, b) => a.row0 - b.row0 || b.span - a.span).forEach((b) => {
+    if (cluster.length && b.row0 >= clusterEnd) flush();
+    let lane = ends.findIndex((end) => end <= b.row0);
+    if (lane === -1) lane = ends.length;
+    ends[lane] = b.row0 + b.span;
+    b.lane = lane;
+    cluster.push(b);
+    clusterEnd = Math.max(clusterEnd, b.row0 + b.span);
+  });
+  flush();
+}
+
+/** Venues across, time down. Block height = duration. */
 function VenueGrid({ items, dayKey, now, colorOf, resolve, clashIds, changes, schedule, liveIds }) {
   if (items.length === 0) {
     return <p className="rounded-md border border-border bg-panel p-4 text-sm text-mist">Nothing scheduled for this day with these filters.</p>;
@@ -105,17 +124,25 @@ function VenueGrid({ items, dayKey, now, colorOf, resolve, clashIds, changes, sc
   const rows = (gridEnd - gridStart) / ROW_MIN;
 
   const venueMap = new Map();
-  spans.forEach(({ a }) => {
-    const label = (a.venue || '').trim();
+  spans.forEach((x) => {
+    const label = (x.a.venue || '').trim();
     const key = label.toLowerCase();
-    if (!venueMap.has(key)) venueMap.set(key, { key, label: label || 'No venue' });
+    if (!venueMap.has(key)) venueMap.set(key, { key, label: label || 'No venue', blocks: [] });
+    venueMap.get(key).blocks.push({
+      ...x, key,
+      row0: Math.round((x.startMin - gridStart) / ROW_MIN) + 2,
+      span: Math.max(2, Math.round((x.endMin - x.startMin) / ROW_MIN)),
+    });
   });
   const venues = [...venueMap.values()].sort((p, q) => (p.key === '' ? 1 : q.key === '' ? -1 : naturalCompare(p.label, q.label)));
+  venues.forEach((v) => {
+    assignLanes(v.blocks);
+    v.width = Math.max(...v.blocks.map((b) => b.lanes));
+  });
   const colOf = new Map(venues.map((v, i) => [v.key, i + 2]));
 
   const labels = [];
   for (let m = gridStart; m < gridEnd; m += 30) labels.push(m);
-
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const showNow = dayKey === localDateKey(now) && nowMin >= gridStart && nowMin < gridEnd;
 
@@ -124,9 +151,9 @@ function VenueGrid({ items, dayKey, now, colorOf, resolve, clashIds, changes, sc
       <div
         className="grid"
         style={{
-          gridTemplateColumns: `64px repeat(${venues.length}, minmax(140px, 1fr))`,
+          gridTemplateColumns: `64px ${venues.map((v) => `minmax(${140 * v.width}px, ${v.width}fr)`).join(' ')}`,
           gridTemplateRows: `28px repeat(${rows}, ${ROW_PX}px)`,
-          minWidth: 64 + venues.length * 140,
+          minWidth: 64 + venues.reduce((n, v) => n + 140 * v.width, 0),
           backgroundImage: 'linear-gradient(to bottom, transparent 39px, var(--color-border) 39px, var(--color-border) 40px)',
           backgroundSize: `100% ${ROW_PX * 2}px`,
           backgroundPosition: '0 28px',
@@ -138,18 +165,13 @@ function VenueGrid({ items, dayKey, now, colorOf, resolve, clashIds, changes, sc
           </div>
         ))}
         {labels.map((m) => (
-          <div
-            key={m}
-            style={{ gridColumn: 1, gridRow: `${(m - gridStart) / ROW_MIN + 2} / span 2` }}
-            className="px-2 pt-0.5 text-[10px] text-mist"
-          >
+          <div key={m} style={{ gridColumn: 1, gridRow: `${(m - gridStart) / ROW_MIN + 2} / span 2` }} className="px-2 pt-0.5 text-[10px] text-mist">
             {formatClock(m)}
           </div>
         ))}
-        {spans.map(({ a, start, startMin, endMin }) => {
+        {venues.flatMap((v) => v.blocks).map((b) => {
+          const { a, start } = b;
           const color = colorOf(resolve(a));
-          const row0 = Math.round((startMin - gridStart) / ROW_MIN) + 2;
-          const span = Math.max(2, Math.round((endMin - startMin) / ROW_MIN));
           const live = liveIds.has(String(a._id));
           const clash = clashIds.has(String(a._id));
           const badge = badgeFor(a, schedule, changes);
@@ -159,9 +181,13 @@ function VenueGrid({ items, dayKey, now, colorOf, resolve, clashIds, changes, sc
               key={a._id}
               title={`${a.title} · ${formatTime(start)}${a.durationMinutes ? ` – ${formatTime(end)}` : ''}${a.venue ? ` · ${a.venue}` : ''}`}
               style={{
-                gridColumn: colOf.get((a.venue || '').trim().toLowerCase()),
-                gridRow: `${row0} / span ${span}`,
-                margin: '1px 2px',
+                gridColumn: colOf.get(b.key),
+                gridRow: `${b.row0} / span ${b.span}`,
+                justifySelf: 'start',
+                width: `calc(${100 / b.lanes}% - 4px)`,
+                marginLeft: `calc(${(100 * b.lane) / b.lanes}% + 2px)`,
+                marginTop: 1,
+                marginBottom: 1,
                 backgroundColor: `${color}26`,
                 borderLeft: `3px solid ${color}`,
               }}
@@ -223,9 +249,10 @@ export default function ScheduleAgenda({
   const clashIds = useMemo(() => findVenueClashes(valid), [valid]);
   const liveIds = useMemo(() => new Set(getCurrentActivities(valid, now).map((a) => String(a._id))), [valid, now]);
   const dayKeys = useMemo(() => [...new Set(valid.map((a) => localDateKey(a.scheduledStart)))].sort(), [valid]);
+  const changeSchedule = useMemo(() => makeChangeBaseline(schedule, activities), [schedule, activities]);
   const feedRows = useMemo(
-    () => buildChangeFeed({ changes, removed, entities: activities, schedule }),
-    [changes, removed, activities, schedule]
+    () => buildChangeFeed({ changes, removed, entities: activities, schedule: changeSchedule }),
+    [changes, removed, activities, changeSchedule]
   );
 
   const todayKey = localDateKey(now);
@@ -269,11 +296,14 @@ export default function ScheduleAgenda({
   return (
     <div className="space-y-3">
       <style>{GLOW_CSS}</style>
+      <ScheduleVisual type={schedule?.sourceDocumentType} items={valid} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex gap-1.5">
           <Pill active={view === 'agenda'} onClick={() => setView('agenda')}><span className="inline-flex items-center gap-1"><List size={12} /> Agenda</span></Pill>
-          <Pill active={view === 'grid'} onClick={() => setView('grid')}><span className="inline-flex items-center gap-1"><LayoutGrid size={12} /> Venue grid</span></Pill>
+          {schedule?.sourceDocumentType !== 'Project / Work Schedule' && (
+            <Pill active={view === 'grid'} onClick={() => setView('grid')}><span className="inline-flex items-center gap-1"><LayoutGrid size={12} /> Venue grid</span></Pill>
+          )}
         </div>
         <Pill active={onlyStarred} onClick={() => setOnlyStarred((s) => !s)}>
           <span className="inline-flex items-center gap-1"><Star size={12} fill={onlyStarred ? 'currentColor' : 'none'} /> Following{stars.size ? ` (${stars.size})` : ''}</span>
@@ -331,7 +361,7 @@ export default function ScheduleAgenda({
           resolve={cat.resolve}
           clashIds={clashIds}
           changes={changes}
-          schedule={schedule}
+          schedule={changeSchedule}
           liveIds={liveIds}
         />
       ) : agendaDays.length === 0 ? (
@@ -363,7 +393,7 @@ export default function ScheduleAgenda({
                           a={a}
                           color={cat.colorOf(name)}
                           category={name}
-                          badge={badgeFor(a, schedule, changes)}
+                          badge={badgeFor(a, changeSchedule, changes)}
                           isLive={liveIds.has(id)}
                           isClash={clashIds.has(id)}
                           starred={stars.has(id)}

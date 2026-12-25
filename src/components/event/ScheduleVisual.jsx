@@ -6,6 +6,7 @@ const KINDS = {
   'Project / Work Schedule': 'project',
   'CRT / Training Program': 'crt',
   'Cultural / College Events': 'stage',
+  'Event Schedule': 'stage',
   'Custom Schedule': 'stage',
 };
 

@@ -61,7 +61,7 @@ function ActivityCard({
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mist">
         <span className="inline-flex items-center gap-1">
-          <Clock size={12} />{formatTime(start)}{a.durationMinutes ? ` – ${formatTime(end)}` : ''}
+          <Clock size={12} />{formatTime(start)}{a.durationMinutes ? ` – ${end.toDateString() === start.toDateString() ? '' : `${end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, `}${formatTime(end)}` : ''}
         </span>
         {a.venue && <span className="inline-flex items-center gap-1"><MapPin size={12} />{a.venue}</span>}
         {a.durationMinutes ? <span>{a.durationMinutes} min</span> : null}
@@ -126,12 +126,12 @@ function VenueGrid({ items, dayKey, now, colorOf, resolve, clashIds, changes, sc
   const venueMap = new Map();
   spans.forEach((x) => {
     const label = (x.a.venue || '').trim();
-    const key = label.toLowerCase();
+    const key = label.toLowerCase().replace(/[\s_-]+/g, ' ');
     if (!venueMap.has(key)) venueMap.set(key, { key, label: label || 'No venue', blocks: [] });
     venueMap.get(key).blocks.push({
       ...x, key,
-      row0: Math.round((x.startMin - gridStart) / ROW_MIN) + 2,
-      span: Math.max(2, Math.round((x.endMin - x.startMin) / ROW_MIN)),
+      row0: Math.floor((x.startMin - gridStart) / ROW_MIN) + 2,
+      span: Math.max(2, Math.ceil((x.endMin - gridStart) / ROW_MIN) - Math.floor((x.startMin - gridStart) / ROW_MIN)),
     });
   });
   const venues = [...venueMap.values()].sort((p, q) => (p.key === '' ? 1 : q.key === '' ? -1 : naturalCompare(p.label, q.label)));

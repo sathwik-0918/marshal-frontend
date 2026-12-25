@@ -69,7 +69,7 @@ export function findVenueClashes(activities) {
   const byVenue = new Map();
   activities.forEach((a) => {
     if (a.status === 'cancelled') return;
-    const venue = String(a.venue || '').trim().toLowerCase();
+    const venue = String(a.venue || '').trim().toLowerCase().replace(/[\s_-]+/g, ' ');
     if (!venue) return;
     if (!byVenue.has(venue)) byVenue.set(venue, []);
     byVenue.get(venue).push(a);

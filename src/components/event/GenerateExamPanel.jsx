@@ -77,6 +77,7 @@ export default function GenerateExamPanel({ form, onCreated }) {
           rows: result.rows,
           referenceEntries: result.referenceEntries || [],
           additionalNotes: result.additionalNotes || '',
+          plannerSpec: { kind: 'exam', spec: result.spec },
           detectedScheduleType: result.detectedScheduleType,
           orgContext: result.orgContext || {},
         }),

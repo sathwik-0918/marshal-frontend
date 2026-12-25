@@ -9,6 +9,8 @@ import UpcomingList from '../components/event/UpcomingList';
 import ScheduleAgenda from '../components/event/ScheduleAgenda';
 import ExamTimetableView from '../components/event/ExamTimetableView';
 import ReferenceScheduleView from '../components/event/ReferenceScheduleView';
+import DayChanges from '../components/event/DayChanges';
+import TimetableAssistant from '../components/event/TimetableAssistant';
 import PrivateAccessGate from '../components/event/PrivateAccessGate';
 import CreateActivityModal from '../components/event/CreateActivityModal';
 import { useApi } from '../hooks/useApi';
@@ -46,7 +48,7 @@ export default function EventPage() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      setStatus('loading');
+      setStatus((s) => (s === 'ready' ? s : 'loading'));
       try {
         const query = accessCode ? `?accessCode=${encodeURIComponent(accessCode)}` : '';
         const scheduleRes = await apiFetch(`/api/schedules/${eventId}${query}`);
@@ -86,6 +88,8 @@ export default function EventPage() {
   const canEdit = viewerRole === 'owner' || viewerRole === 'manager'; // mirrors backend's requireRole('manager') floor exactly
   const hasActivities = activities.length > 0;
   const hasReferenceEntries = referenceEntries.length > 0;
+  const isTimetable = referenceEntries.some((e) => e.entryType === 'recurring_weekly')
+    && !referenceEntries.some((e) => e.metadata?.some((m) => /^\s*menu\s*:/i.test(m)));
   const isExamLike = (schedule?.sourceDocumentType || '').toLowerCase().includes('exam');
   const visibleActivities = useMemo(
     () => (view === 'mine' ? activities.filter((a) => a.stakeholders?.some((s) => s.userId === viewerId)) : activities),
@@ -110,7 +114,7 @@ export default function EventPage() {
             <h1 className="text-sm font-semibold">{schedule.name}</h1>
             <p className="text-xs text-mist">{schedule.status} · {schedule.location}</p>
           </div>
-          {isMember ? <Button variant="primary" size="sm">Report a problem</Button> : <span className="text-xs text-mist">Public view</span>}
+          {isMember ? <Button variant="primary" size="sm" onClick={() => setChatOpen(true)}>Report a problem</Button> : <span className="text-xs text-mist">Public view</span>}
         </>
       }
       inspector={
@@ -133,6 +137,7 @@ export default function EventPage() {
       <div className="space-y-6">
         <PendingProposals scheduleId={eventId} canDecide={canEdit} onDecided={() => setRefreshTick((t) => t + 1)} />
 
+        {isTimetable && <DayChanges key={refreshTick} scheduleId={eventId} canEdit={canEdit} entries={referenceEntries} />}
         {hasReferenceEntries && <ReferenceScheduleView referenceEntries={referenceEntries} schedule={schedule} changes={changes} />}
         {isExamLike && hasActivities && <ExamTimetableView activities={activities} schedule={schedule} changes={changes} removed={removedItems} />}
         {hasActivities && !isExamLike && (
@@ -204,7 +209,10 @@ export default function EventPage() {
           onSaved={() => { setEditingDependenciesFor(null); setRefreshTick((t) => t + 1); }}
         />
       )}
-      {chatOpen && <ChatPanel scheduleId={eventId} onClose={() => setChatOpen(false)} />}
+      {chatOpen && (isTimetable && canEdit
+        ? <TimetableAssistant scheduleId={eventId} entries={referenceEntries}
+            onClose={() => setChatOpen(false)} onChanged={() => setRefreshTick((t) => t + 1)} />
+        : <ChatPanel scheduleId={eventId} onClose={() => setChatOpen(false)} />)}
     </AppShell>
   );
 }

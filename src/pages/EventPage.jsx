@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
-import { MapPin, Calendar, Plus } from 'lucide-react';
+import { MapPin, Calendar, Plus, Users } from 'lucide-react';
 import AppShell from '../layouts/AppShell';
 import Panel from '../components/primitives/Panel';
 import Button from '../components/primitives/Button';
@@ -10,6 +10,7 @@ import ScheduleAgenda from '../components/event/ScheduleAgenda';
 import ExamTimetableView from '../components/event/ExamTimetableView';
 import ReferenceScheduleView from '../components/event/ReferenceScheduleView';
 import DayChanges from '../components/event/DayChanges';
+import PeopleDirectory from '../components/event/PeopleDirectory';
 import TimetableAssistant from '../components/event/TimetableAssistant';
 import PrivateAccessGate from '../components/event/PrivateAccessGate';
 import CreateActivityModal from '../components/event/CreateActivityModal';
@@ -37,6 +38,7 @@ export default function EventPage() {
   const [view, setView] = useState('event');
   const [showAddActivity, setShowAddActivity] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
+  const [showDirectory, setShowDirectory] = useState(false);
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [editingStakeholdersFor, setEditingStakeholdersFor] = useState(null);
   const [editingDependenciesFor, setEditingDependenciesFor] = useState(null);
@@ -90,6 +92,7 @@ export default function EventPage() {
   const hasReferenceEntries = referenceEntries.length > 0;
   const isTimetable = referenceEntries.some((e) => e.entryType === 'recurring_weekly')
     && !referenceEntries.some((e) => e.metadata?.some((m) => /^\s*menu\s*:/i.test(m)));
+  const canAsk = isMember && (canEdit || !isTimetable);
   const isExamLike = (schedule?.sourceDocumentType || '').toLowerCase().includes('exam');
   const visibleActivities = useMemo(
     () => (view === 'mine' ? activities.filter((a) => a.stakeholders?.some((s) => s.userId === viewerId)) : activities),
@@ -114,7 +117,8 @@ export default function EventPage() {
             <h1 className="text-sm font-semibold">{schedule.name}</h1>
             <p className="text-xs text-mist">{schedule.status} · {schedule.location}</p>
           </div>
-          {isMember ? <Button variant="primary" size="sm" onClick={() => setChatOpen(true)}>Report a problem</Button> : <span className="text-xs text-mist">Public view</span>}
+          {canAsk && <Button variant="primary" size="sm" onClick={() => setChatOpen(true)}>Report a problem</Button>}
+          {!isMember && <span className="text-xs text-mist">Public view</span>}
         </>
       }
       inspector={
@@ -132,11 +136,17 @@ export default function EventPage() {
           {!isMember && <Panel><p className="text-sm text-mist">Sign in to see your personal schedule, get notified of changes, and message MARSHAL directly.</p></Panel>}
         </div>
       }
-      onChatClick={isMember ? () => setChatOpen(true) : undefined}
+      onChatClick={canAsk ? () => setChatOpen(true) : undefined}
     >
       <div className="space-y-6">
         <PendingProposals scheduleId={eventId} canDecide={canEdit} onDecided={() => setRefreshTick((t) => t + 1)} />
 
+        {isTimetable && canEdit && (
+          <div className="flex justify-end">
+            <Button variant="secondary" size="sm" onClick={() => setShowDirectory(true)}><Users size={14} /> People and notifications</Button>
+          </div>
+        )}
+        {showDirectory && <PeopleDirectory scheduleId={eventId} isOwner={viewerRole === 'owner'} onClose={() => setShowDirectory(false)} />}
         {isTimetable && <DayChanges key={refreshTick} scheduleId={eventId} canEdit={canEdit} entries={referenceEntries} />}
         {hasReferenceEntries && <ReferenceScheduleView referenceEntries={referenceEntries} schedule={schedule} changes={changes} />}
         {isExamLike && hasActivities && <ExamTimetableView activities={activities} schedule={schedule} changes={changes} removed={removedItems} />}

@@ -171,9 +171,12 @@ export default function TimetableAssistant({ scheduleId, entries = [], onClose, 
     await load();
   });
   const save = (action, body) => run(async () => {
-    await apiFetch(`${url}/${action}`, { method: 'POST', body: JSON.stringify(body) });
+    try {
+      await apiFetch(`${url}/${action}`, { method: 'POST', body: JSON.stringify(body) });
+    } finally {
+      onChanged?.();
+    }
     await load();
-    onChanged?.();
   });
   const clearChat = () => window.confirm('Delete your chat history for this timetable? The timetable itself will not change.')
     && run(async () => {

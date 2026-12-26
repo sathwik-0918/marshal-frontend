@@ -5,6 +5,7 @@ import Button from '../primitives/Button';
 import TimetableGrid from './TimetableGrid';
 import FullscreenOverlay from './FullscreenOverlay';
 import PreviewAssistant from './PreviewAssistant';
+import GenerationSummary from './GenerationSummary';
 import { useApi } from '../../hooks/useApi';
 
 const OBJECTIVE_LABELS = {
@@ -17,14 +18,14 @@ function toGridShape(entries) {
   return entries.map((e, i) => ({ ...e, _id: `preview-${i}`, startTime: e.start_time, endTime: e.end_time }));
 }
 
-export default function GenerateTimetablePanel({ form, onCreated }) {
+export default function GenerateTimetablePanel({ form, onCreated, api = '/api/schedules/generate', extra }) {
   const apiFetch = useApi();
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [spec, setSpec] = useState(null);
   const [options, setOptions] = useState(null);
-  const [assumptions, setAssumptions] = useState([]);
+  const [reading, setReading] = useState(null);
   const [selected, setSelected] = useState(0);
   const [refined, setRefined] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -35,12 +36,14 @@ export default function GenerateTimetablePanel({ form, onCreated }) {
   const changedSubjects = refined?.changed_subjects || [];
 
   async function handleGenerate() {
+    setReading(null);
     if (!text.trim()) return;
     setLoading(true); setError(null); setOptions(null); setRefined(null); setFocus(null);
     try {
-      const data = await apiFetch('/api/schedules/generate/preview', { method: 'POST', body: JSON.stringify({ requirementText: text }) });
+      const data = await apiFetch(`${api}/preview`, { method: 'POST', body: JSON.stringify({ requirementText: text, ...extra }) });
+      setReading(data);
       if (!data.feasible) { setError(data.message); }
-      else { setOptions(data.options); setSpec(data.spec); setAssumptions(data.assumptions || []); setSelected(0); }
+      else { setOptions(data.options); setSpec(data.spec); setSelected(0); }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -60,10 +63,11 @@ export default function GenerateTimetablePanel({ form, onCreated }) {
   async function handleUseOption() {
     setCreating(true); setError(null);
     try {
-      const created = await apiFetch('/api/schedules/generate/confirm', {
+      const created = await apiFetch(`${api}/confirm`, {
         method: 'POST',
         body: JSON.stringify({
           ...form,
+          ...extra,
           spec,
           specTitle: spec?.title,
           referenceEntries: activeEntries,
@@ -93,16 +97,15 @@ export default function GenerateTimetablePanel({ form, onCreated }) {
       </div>
 
       <p className="mb-1 text-xs text-mist">{refined ? 'Refined based on your feedback' : OBJECTIVE_LABELS[options[selected].mode] || options[selected].mode}</p>
-      {assumptions.length > 0 && !refined && <p className="mb-3 text-[11px] text-mist">Assumed (no cap stated): {assumptions.join(' Â· ')}</p>}
       {refined?.unresolved_feedback?.length > 0 && <p className="mb-3 text-[11px] text-warning">Couldn't apply: {refined.unresolved_feedback.join('; ')}</p>}
       {changedSubjects.length > 0 && <p className="mb-3 text-[11px] text-amber">Moved: {changedSubjects.join(', ')} - everything else stayed where it was</p>}
 
       <p className="mb-2 text-[11px] text-mist">Click any session to see why it's placed there.</p>
       <Panel><TimetableGrid entries={toGridShape(activeEntries)} onCellClick={handleCellClick} /></Panel>
 
-      <PreviewAssistant key={selected} entries={activeEntries} focus={focus} onCloseFocus={() => setFocus(null)}
+      <PreviewAssistant key={selected} entries={activeEntries} context={reading?.context} focus={focus} onCloseFocus={() => setFocus(null)}
         onChange={(list) => setRefined({ reference_entries: list })} />
-      <Button variant="primary" className="mt-4" onClick={handleUseOption} disabled={creating}>{creating ? 'Creatingâ€¦' : 'Use this timetable'}</Button>
+      <Button variant="primary" className="mt-4" onClick={handleUseOption} disabled={creating}>{creating ? 'Creating\u2026' : 'Use this timetable'}</Button>
     </div>
   );
 
@@ -116,7 +119,8 @@ export default function GenerateTimetablePanel({ form, onCreated }) {
       <textarea className="w-full rounded-sm border border-border bg-panel-raised px-3 py-2 text-sm text-chalk mb-3" rows={8} value={text} onChange={(e) => setText(e.target.value)}
         placeholder="e.g. Section A needs: ML x5, DAA x4 (Mrs. Adarana)... Section B needs: ML x5, CN x4 (Mrs. Parvathi, shared with Section A if applicable)... College starts 9:50, 7 periods of 50 min, lunch 1:10-1:50 after period 4." />
       {error && <p className="text-sm text-critical mb-3">{error}</p>}
-      <Button variant="primary" onClick={handleGenerate} disabled={!text.trim() || loading}>{loading ? 'Solvingâ€¦ (several sections can take up to a minute)' : 'Generate options'}</Button>
+      <Button variant="primary" onClick={handleGenerate} disabled={!text.trim() || loading}>{loading ? 'Reading and solving\u2026 (six sections can take a few minutes)' : 'Generate options'}</Button>
+      {reading && <GenerationSummary data={reading} />}
 
       {options && !fullscreen && <div className="mt-5">{previewBody}</div>}
       {options && fullscreen && (

@@ -10,7 +10,9 @@ import ScheduleAgenda from '../components/event/ScheduleAgenda';
 import ExamTimetableView from '../components/event/ExamTimetableView';
 import ReferenceScheduleView from '../components/event/ReferenceScheduleView';
 import DayChanges from '../components/event/DayChanges';
+import TimetableSearch from '../components/event/TimetableSearch';
 import PeopleDirectory from '../components/event/PeopleDirectory';
+import AddYearPanel from '../components/event/AddYearPanel';
 import TimetableAssistant from '../components/event/TimetableAssistant';
 import PrivateAccessGate from '../components/event/PrivateAccessGate';
 import CreateActivityModal from '../components/event/CreateActivityModal';
@@ -39,6 +41,7 @@ export default function EventPage() {
   const [showAddActivity, setShowAddActivity] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
   const [showDirectory, setShowDirectory] = useState(false);
+  const [showYear, setShowYear] = useState(false);
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [editingStakeholdersFor, setEditingStakeholdersFor] = useState(null);
   const [editingDependenciesFor, setEditingDependenciesFor] = useState(null);
@@ -144,10 +147,14 @@ export default function EventPage() {
         {isTimetable && canEdit && (
           <div className="flex justify-end">
             <Button variant="secondary" size="sm" onClick={() => setShowDirectory(true)}><Users size={14} /> People and notifications</Button>
+            <Button variant="secondary" size="sm" onClick={() => setShowYear(true)}>Add a year</Button>
           </div>
         )}
         {showDirectory && <PeopleDirectory scheduleId={eventId} isOwner={viewerRole === 'owner'} onClose={() => setShowDirectory(false)} />}
-        {isTimetable && <DayChanges key={refreshTick} scheduleId={eventId} canEdit={canEdit} entries={referenceEntries} />}
+        {showYear && <AddYearPanel scheduleId={eventId} entries={referenceEntries} isOwner={viewerRole === 'owner'}
+          onClose={() => setShowYear(false)} onChanged={() => setRefreshTick((t) => t + 1)} />}
+        {isTimetable && <TimetableSearch scheduleId={eventId} entries={referenceEntries} accessCode={accessCode} refreshKey={refreshTick} />}
+        {isTimetable && <DayChanges key={refreshTick} scheduleId={eventId} canEdit={canEdit} entries={referenceEntries} accessCode={accessCode} />}
         {hasReferenceEntries && <ReferenceScheduleView referenceEntries={referenceEntries} schedule={schedule} changes={changes} />}
         {isExamLike && hasActivities && <ExamTimetableView activities={activities} schedule={schedule} changes={changes} removed={removedItems} />}
         {hasActivities && !isExamLike && (

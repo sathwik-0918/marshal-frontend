@@ -30,7 +30,7 @@ function applyChanges(entries, changes) {
   return [...kept, ...added];
 }
 
-export default function PreviewAssistant({ entries, focus, onCloseFocus, onChange }) {
+export default function PreviewAssistant({ entries, context = [], focus, onCloseFocus, onChange }) {
   const apiFetch = useApi();
   const [input, setInput] = useState('');
   const [asked, setAsked] = useState('');
@@ -45,7 +45,7 @@ export default function PreviewAssistant({ entries, focus, onCloseFocus, onChang
     let alive = true;
     setWhy(focus == null ? null : { message: 'Looking at this classâ€¦' });
     if (focus != null) {
-      apiFetch(`${API}/why`, { method: 'POST', body: JSON.stringify({ entries, id: focus }) })
+      apiFetch(`${API}/why`, { method: 'POST', body: JSON.stringify({ entries: [...entries, ...context], id: focus }) })
         .then((d) => alive && setWhy(d))
         .catch((err) => alive && setWhy({ message: err.message }));
     }
@@ -58,7 +58,7 @@ export default function PreviewAssistant({ entries, focus, onCloseFocus, onChang
     const previous = reply?.status === 'ask' ? `User: ${asked}\nAssistant asked: ${reply.message}` : '';
     setBusy(true); setAsked(shown); setReply(null); setOption(0); onCloseFocus();
     try {
-      setReply(await apiFetch(`${API}/assist`, { method: 'POST', body: JSON.stringify({ entries, previous, ...body }) }));
+      setReply(await apiFetch(`${API}/assist`, { method: 'POST', body: JSON.stringify({ entries: [...entries, ...context], previous, ...body }) }));
       setInput('');
     } catch (err) {
       setReply({ status: 'error', message: err.message });

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, Trash2 } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
+import { classesOn } from '../../utils/timetableSearch';
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const asDate = (iso) => new Date(`${iso}T00:00:00`);
 const nice = (iso) => asDate(iso).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-const meta = (e, name) => (e.metadata || []).map((m) => new RegExp(`^\\s*${name}\\s*:\\s*(.+)`, 'i').exec(m)?.[1]).find(Boolean)?.trim() || '';
 const time = (slot) => (slot || '').split(' ')[1];
 const sentence = (i) => {
   if (i.kind === 'removed') return `cancelled (was at ${time(i.from)})`;
@@ -14,29 +14,13 @@ const sentence = (i) => {
   return `at ${time(i.to)}: ${(i.detail || []).join(', ')}`;
 };
 
-function classesOn(iso, entries, saved) {
-  const day = asDate(iso).toLocaleDateString('en-US', { weekday: 'long' });
-  const rows = entries.filter((e) => e.entryType === 'recurring_weekly' && e.weekday === day).map((e) => ({
-    id: String(e._id), title: e.title, start: String(e.startTime).padStart(5, '0'), end: e.endTime,
-    venue: e.venue, faculty: meta(e, 'faculty'), section: meta(e, 'section'),
-  }));
-  saved.filter((s) => s.date === iso).forEach((s, n) => s.changes.forEach((c, i) => {
-    const row = rows.find((r) => r.id === c.id);
-    const next = c.to && { title: c.to.title, start: c.to.start, end: c.to.end, venue: c.to.venue, faculty: c.to.faculty };
-    if (!c.id) rows.push({ ...next, id: `extra-${n}-${i}`, section: c.section, note: 'Extra class' });
-    else if (row && !next) Object.assign(row, { note: 'Cancelled', off: true });
-    else if (row) Object.assign(row, next, { note: c.from.start !== c.to.start ? `Moved from ${c.from.start}` : 'Changed for this day' });
-  }));
-  return rows.sort((a, b) => a.start.localeCompare(b.start));
-}
-
-export default function DayChanges({ scheduleId, canEdit, entries = [] }) {
+export default function DayChanges({ scheduleId, canEdit, entries = [], accessCode }) {
   const apiFetch = useApi();
   const url = `/api/schedules/${scheduleId}/day-changes`;
   const [list, setList] = useState([]);
   const [open, setOpen] = useState('');
   const [pick, setPick] = useState('');
-  const load = () => apiFetch(url).then(setList).catch(() => {});
+  const load = () => apiFetch(accessCode ? `${url}?accessCode=${encodeURIComponent(accessCode)}` : url).then(setList).catch(() => {});
 
   useEffect(() => { load(); }, [scheduleId]);
 

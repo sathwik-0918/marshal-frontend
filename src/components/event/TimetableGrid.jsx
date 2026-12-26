@@ -71,7 +71,12 @@ export default function TimetableGrid({ entries, onCellClick }) {
   const withMeta = useMemo(() => entries.map((e) => ({ ...e, meta: parseMetadata(e.metadata) })), [entries]);
   const sections = useMemo(() => [...new Set(withMeta.map((e) => e.meta.section).filter(Boolean))].sort(), [withMeta]);
   const [selectedSection, setSelectedSection] = useState(null);
-  const activeSection = sections.includes(selectedSection) ? selectedSection : sections[0] || null;
+  const [selectedYear, setSelectedYear] = useState(null);
+  const yearOf = (s) => /^(\d)-/.exec(s)?.[1] || '';
+  const years = [...new Set(sections.map(yearOf))].filter(Boolean);
+  const activeYear = years.includes(selectedYear) ? selectedYear : years[0] || '';
+  const inYear = years.length ? sections.filter((s) => yearOf(s) === activeYear) : sections;
+  const activeSection = inYear.includes(selectedSection) ? selectedSection : inYear[0] || null;
 
   const visible = useMemo(
     () => (activeSection ? withMeta.filter((e) => e.meta.section === activeSection) : withMeta),
@@ -100,11 +105,17 @@ export default function TimetableGrid({ entries, onCellClick }) {
         .marshal-current-slot { animation: marshalPulseGlow 2.4s ease-in-out infinite; }
       `}</style>
 
-      {sections.length > 1 && (
-        <select value={activeSection || ''} onChange={(e) => setSelectedSection(e.target.value)} className="mb-3 rounded-sm border border-border bg-panel-raised px-2 py-1 text-sm">
-          {sections.map((s) => <option key={s} value={s}>Section {s}</option>)}
-        </select>
-      )}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {years.length > 1 && years.map((y) => (
+          <button key={y} type="button" onClick={() => setSelectedYear(y)}
+            className={`min-h-9 rounded-full border px-3 text-xs ${y === activeYear ? 'border-amber bg-amber text-ink' : 'border-border text-mist'}`}>Year {y}</button>
+        ))}
+        {inYear.length > 1 && (
+          <select value={activeSection || ''} onChange={(e) => setSelectedSection(e.target.value)} className="rounded-sm border border-border bg-panel-raised px-2 py-1 text-sm">
+            {inYear.map((s) => <option key={s} value={s}>Section {s.replace(/^\d-/, '')}</option>)}
+          </select>
+        )}
+      </div>
       {layout.hidden > 0 && (
         <p className="mb-2 text-[11px] text-warning">{layout.hidden} overlapping entr{layout.hidden === 1 ? 'y is' : 'ies are'} hidden - use the section selector or fix the overlap.</p>
       )}

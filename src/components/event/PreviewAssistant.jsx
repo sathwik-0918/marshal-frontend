@@ -30,7 +30,7 @@ function applyChanges(entries, changes) {
   return [...kept, ...added];
 }
 
-export default function PreviewAssistant({ entries, context = [], focus, onCloseFocus, onChange }) {
+export default function PreviewAssistant({ entries, context = [], shareWith, focus, onCloseFocus, onChange }) {
   const apiFetch = useApi();
   const [input, setInput] = useState('');
   const [asked, setAsked] = useState('');
@@ -58,7 +58,7 @@ export default function PreviewAssistant({ entries, context = [], focus, onClose
     const previous = reply?.status === 'ask' ? `User: ${asked}\nAssistant asked: ${reply.message}` : '';
     setBusy(true); setAsked(shown); setReply(null); setOption(0); onCloseFocus();
     try {
-      setReply(await apiFetch(`${API}/assist`, { method: 'POST', body: JSON.stringify({ entries: [...entries, ...context], previous, ...body }) }));
+      setReply(await apiFetch(`${API}/assist`, { method: 'POST', body: JSON.stringify({ entries: [...entries, ...context], shareWith, previous, ...body }) }));
       setInput('');
     } catch (err) {
       setReply({ status: 'error', message: err.message });

@@ -13,6 +13,8 @@ import DayChanges from '../components/event/DayChanges';
 import TimetableSearch from '../components/event/TimetableSearch';
 import PeopleDirectory from '../components/event/PeopleDirectory';
 import AddYearPanel from '../components/event/AddYearPanel';
+import CollegePanel from '../components/event/CollegePanel';
+import ExportButtons from '../components/event/ExportButtons';
 import TimetableAssistant from '../components/event/TimetableAssistant';
 import PrivateAccessGate from '../components/event/PrivateAccessGate';
 import CreateActivityModal from '../components/event/CreateActivityModal';
@@ -35,8 +37,9 @@ export default function EventPage() {
   const [viewerRole, setViewerRole] = useState(null);
   const [viewerId, setViewerId] = useState(null);
   const [status, setStatus] = useState('loading');
-  const [accessCode, setAccessCode] = useState(null);
-  const [attemptedCode, setAttemptedCode] = useState(false);
+  const [accessCode, setAccessCode] = useState(() => new URLSearchParams(window.location.search).get('code'));
+  const [showCollege, setShowCollege] = useState(false);
+  const [attemptedCode, setAttemptedCode] = useState(() => new URLSearchParams(window.location.search).has('code'));
   const [view, setView] = useState('event');
   const [showAddActivity, setShowAddActivity] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
@@ -91,6 +94,8 @@ export default function EventPage() {
   const upcoming = useMemo(() => getUpcomingActivities(activities), [activities]);
   const isMember = Boolean(viewerRole);
   const canEdit = viewerRole === 'owner' || viewerRole === 'manager'; // mirrors backend's requireRole('manager') floor exactly
+  // A year coordinator cannot add whole years, so the button is not offered to them.
+  const limited = Boolean(schedule?.members?.find((m) => String(m.userId) === String(viewerId))?.years?.length);
   const hasActivities = activities.length > 0;
   const hasReferenceEntries = referenceEntries.length > 0;
   const isTimetable = referenceEntries.some((e) => e.entryType === 'recurring_weekly')
@@ -145,11 +150,14 @@ export default function EventPage() {
         <PendingProposals scheduleId={eventId} canDecide={canEdit} onDecided={() => setRefreshTick((t) => t + 1)} />
 
         {isTimetable && canEdit && (
-          <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => setShowDirectory(true)}><Users size={14} /> People and notifications</Button>
-            <Button variant="secondary" size="sm" onClick={() => setShowYear(true)}>Add a year</Button>
+            {!limited && <Button variant="secondary" size="sm" onClick={() => setShowYear(true)}>Add a year</Button>}
+            <Button variant="secondary" size="sm" onClick={() => setShowCollege(true)}>Share and departments</Button>
           </div>
         )}
+        {isTimetable && <ExportButtons scheduleId={eventId} accessCode={accessCode || schedule.accessCode} name={schedule.name} />}
+        {showCollege && <CollegePanel scheduleId={eventId} onClose={() => setShowCollege(false)} onChanged={() => setRefreshTick((t) => t + 1)} />}
         {showDirectory && <PeopleDirectory scheduleId={eventId} isOwner={viewerRole === 'owner'} onClose={() => setShowDirectory(false)} />}
         {showYear && <AddYearPanel scheduleId={eventId} entries={referenceEntries} isOwner={viewerRole === 'owner'}
           onClose={() => setShowYear(false)} onChanged={() => setRefreshTick((t) => t + 1)} />}

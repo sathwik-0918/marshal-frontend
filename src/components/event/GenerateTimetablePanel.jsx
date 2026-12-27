@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import Panel from '../primitives/Panel';
 import Button from '../primitives/Button';
@@ -31,6 +31,16 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
   const [creating, setCreating] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [focus, setFocus] = useState(null);
+  const [others, setOthers] = useState([]);
+  const [shareWith, setShareWith] = useState([]);
+  const isNew = api === '/api/schedules/generate';
+
+  useEffect(() => {
+    if (!isNew) return;
+    apiFetch('/api/schedules/generate/departments')
+      .then(setOthers)
+      .catch(() => {}); // only an extra option, so creating still works without it
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeEntries = refined ? refined.reference_entries : options?.[selected]?.reference_entries;
   const changedSubjects = refined?.changed_subjects || [];
@@ -40,7 +50,7 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
     if (!text.trim()) return;
     setLoading(true); setError(null); setOptions(null); setRefined(null); setFocus(null);
     try {
-      const data = await apiFetch(`${api}/preview`, { method: 'POST', body: JSON.stringify({ requirementText: text, ...extra }) });
+      const data = await apiFetch(`${api}/preview`, { method: 'POST', body: JSON.stringify({ requirementText: text, shareWith, ...extra }) });
       setReading(data);
       if (!data.feasible) { setError(data.message); }
       else { setOptions(data.options); setSpec(data.spec); setSelected(0); }
@@ -68,6 +78,7 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
         body: JSON.stringify({
           ...form,
           ...extra,
+          shareWith,
           spec,
           specTitle: spec?.title,
           referenceEntries: activeEntries,
@@ -103,7 +114,7 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
       <p className="mb-2 text-[11px] text-mist">Click any session to see why it's placed there.</p>
       <Panel><TimetableGrid entries={toGridShape(activeEntries)} onCellClick={handleCellClick} /></Panel>
 
-      <PreviewAssistant key={selected} entries={activeEntries} context={reading?.context} focus={focus} onCloseFocus={() => setFocus(null)}
+      <PreviewAssistant key={selected} entries={activeEntries} context={reading?.context} shareWith={shareWith} focus={focus} onCloseFocus={() => setFocus(null)}
         onChange={(list) => setRefined({ reference_entries: list })} />
       <Button variant="primary" className="mt-4" onClick={handleUseOption} disabled={creating}>{creating ? 'Creating\u2026' : 'Use this timetable'}</Button>
     </div>
@@ -118,6 +129,18 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
       </p>
       <textarea className="w-full rounded-sm border border-border bg-panel-raised px-3 py-2 text-sm text-chalk mb-3" rows={8} value={text} onChange={(e) => setText(e.target.value)}
         placeholder="e.g. Section A needs: ML x5, DAA x4 (Mrs. Adarana)... Section B needs: ML x5, CN x4 (Mrs. Parvathi, shared with Section A if applicable)... College starts 9:50, 7 periods of 50 min, lunch 1:10-1:50 after period 4." />
+      {others.length > 0 && (
+        <details className="mb-3 rounded-md border border-border px-3 py-2">
+          <summary className="cursor-pointer text-xs text-mist">Do any teachers or labs also work for another department? Keep their booked times free.</summary>
+          {others.map((s) => (
+            <label key={s._id} className="mt-2 flex items-center gap-2 text-sm text-chalk">
+              <input type="checkbox" checked={shareWith.includes(s._id)}
+                onChange={() => setShareWith((ids) => (ids.includes(s._id) ? ids.filter((id) => id !== s._id) : [...ids, s._id]))} />
+              {s.name}
+            </label>
+          ))}
+        </details>
+      )}
       {error && <p className="text-sm text-critical mb-3">{error}</p>}
       <Button variant="primary" onClick={handleGenerate} disabled={!text.trim() || loading}>{loading ? 'Reading and solving\u2026 (six sections can take a few minutes)' : 'Generate options'}</Button>
       {reading && <GenerationSummary data={reading} />}

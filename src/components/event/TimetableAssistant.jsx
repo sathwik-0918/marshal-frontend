@@ -100,6 +100,9 @@ function Turn({ turn, entries, version, busy, onOption, onApply }) {
                 This also changes Year {chosen.other_years.join(' and ')}, because there was no way to do it without that.
               </p>
             )}
+            {chosen.warnings?.map((w) => (
+              <p key={w} role="status" className="rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-xs text-warning">{w}</p>
+            ))}
             <div className="space-y-1.5">
               {chosen.items.map((item, i) => {
                 const [label, edge, tone] = KINDS[item.kind] || KINDS.moved;

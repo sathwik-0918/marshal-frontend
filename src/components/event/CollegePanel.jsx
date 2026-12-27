@@ -131,6 +131,9 @@ export default function CollegePanel({ scheduleId, onClose, onChanged }) {
                   <span className="min-w-0 break-words">{t.name}</span>
                 </label>
               ))}
+              {data.through?.length > 0 && (
+                <p className="text-xs text-mist">Also counted, because they are connected through these: <span className="text-chalk">{data.through.join(', ')}</span>.</p>
+              )}
               {data.shared.length > 0 && (
                 <>
                   <p className="text-xs text-mist">These names appear in both. Keep selected only the ones that are really the same person or room.</p>

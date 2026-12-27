@@ -85,6 +85,7 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
           constraints: refined?.all_constraints || [],
         }),
       });
+      if (created.warning) window.alert(created.warning);
       onCreated(created.schedule._id);
     } catch (err) {
       setError(err.message);

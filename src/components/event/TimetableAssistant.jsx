@@ -16,14 +16,19 @@ const meta = (entry, name) => (entry.metadata || [])
 const pad = (t) => String(t || '').padStart(5, '0');
 const chip = 'min-h-10 rounded-full border border-border bg-panel-raised px-3.5 py-1.5 text-left text-xs text-chalk transition hover:border-amber hover:text-amber disabled:opacity-40 sm:text-sm';
 
-function DayPreview({ entries, changes }) {
+function DayPreview({ entries, changes, others = [] }) {
   const byId = new Map(changes.filter((c) => c.id).map((c) => [c.id, c]));
   const sections = [...new Set(changes.map((c) => c.section))].sort();
   const days = DAYS.filter((d) => changes.some((c) => c.from?.day === d || c.to?.day === d));
 
   return sections.map((section) => (
     <div key={section || 'all'} className="space-y-2">
-      {section && <p className="text-xs font-semibold text-chalk">Section {section}</p>}
+      {section && (
+        <p className="flex flex-wrap items-center gap-2 text-xs font-semibold text-chalk">
+          Section {section}
+          {others.includes(section.split('-')[0]) && <span className="rounded-full border border-warning px-2 text-[11px] text-warning">Another year</span>}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {days.map((day) => {
           const rows = entries
@@ -90,6 +95,11 @@ function Turn({ turn, entries, version, busy, onOption, onApply }) {
               </div>
             )}
             {chosen.moved_others > 0 && <p className="text-xs text-warning">{chosen.moved_others === 1 ? '1 other class also has to move' : `${chosen.moved_others} other classes also have to move`} to make room.</p>}
+            {chosen.other_years?.length > 0 && (
+              <p role="status" className="rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-xs text-warning">
+                This also changes Year {chosen.other_years.join(' and ')}, because there was no way to do it without that.
+              </p>
+            )}
             <div className="space-y-1.5">
               {chosen.items.map((item, i) => {
                 const [label, edge, tone] = KINDS[item.kind] || KINDS.moved;
@@ -106,6 +116,9 @@ function Turn({ turn, entries, version, busy, onOption, onApply }) {
                     </p>
                     {item.detail?.map((d) => <p key={d} className="text-xs text-chalk">{d}</p>)}
                     {item.why !== 'you asked' && <p className="text-[11px] text-warning">Moved to make room</p>}
+                    {chosen.other_years?.some((y) => item.section.split(', ').some((s) => s.startsWith(`${y}-`))) && (
+                      <p className="mt-1 w-fit rounded-full border border-warning px-2 text-[11px] font-semibold text-warning">Another year</p>
+                    )}
                   </div>
                 );
               })}
@@ -113,7 +126,7 @@ function Turn({ turn, entries, version, busy, onOption, onApply }) {
             {!turn.appliedVersion && !outdated && (
               <>
                 <button type="button" className="text-xs text-amber underline underline-offset-2" onClick={() => setShowDays(!showDays)}>{showDays ? 'Hide the day view' : 'See it on the affected days'}</button>
-                {showDays && <DayPreview entries={entries} changes={chosen.changes} />}
+                {showDays && <DayPreview entries={entries} changes={chosen.changes} others={chosen.other_years} />}
                 <Button variant="primary" disabled={busy} onClick={() => onApply(turn._id, plan)}><Check size={16} />{reply.date ? 'Apply for this day only' : 'Apply this change'}</Button>
               </>
             )}

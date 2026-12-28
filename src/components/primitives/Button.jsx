@@ -12,6 +12,7 @@ export default function Button({
   disabled = false,
   onClick,
   type = 'button',
+  className = '',
 }) {
   const base =
     'inline-flex items-center justify-center gap-2 rounded-sm font-medium transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed';
@@ -33,7 +34,7 @@ export default function Button({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`${base} ${sizes[size]} ${variants[variant]}`}
+      className={`${base} ${sizes[size]} ${variants[variant]} ${className}`}
     >
       {children}
     </button>

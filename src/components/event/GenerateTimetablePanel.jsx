@@ -6,6 +6,8 @@ import TimetableGrid from './TimetableGrid';
 import FullscreenOverlay from './FullscreenOverlay';
 import PreviewAssistant from './PreviewAssistant';
 import GenerationSummary from './GenerationSummary';
+import TemplatePicker from './TemplatePicker';
+import { plain } from './timetableTemplates';
 import { useApi } from '../../hooks/useApi';
 
 const OBJECTIVE_LABELS = {
@@ -50,7 +52,7 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
     if (!text.trim()) return;
     setLoading(true); setError(null); setOptions(null); setRefined(null); setFocus(null);
     try {
-      const data = await apiFetch(`${api}/preview`, { method: 'POST', body: JSON.stringify({ requirementText: text, shareWith, ...extra }) });
+      const data = await apiFetch(`${api}/preview`, { method: 'POST', body: JSON.stringify({ requirementText: plain(text), shareWith, ...extra }) });
       setReading(data);
       if (!data.feasible) { setError(data.message); }
       else { setOptions(data.options); setSpec(data.spec); setSelected(0); }
@@ -128,8 +130,10 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
         your period structure and lunch break. Be exact about weekly counts and durations; MARSHAL's solver
         handles the actual placement, not the LLM, so it won't guess a schedule that violates what you stated.
       </p>
-      <textarea className="w-full rounded-sm border border-border bg-panel-raised px-3 py-2 text-sm text-chalk mb-3" rows={8} value={text} onChange={(e) => setText(e.target.value)}
-        placeholder="e.g. Section A needs: ML x5, DAA x4 (Mrs. Adarana)... Section B needs: ML x5, CN x4 (Mrs. Parvathi, shared with Section A if applicable)... College starts 9:50, 7 periods of 50 min, lunch 1:10-1:50 after period 4." />
+      <TemplatePicker text={text} onText={setText} year={extra?.year}>
+        <textarea className="w-full rounded-sm border border-border bg-panel-raised px-3 py-2 text-sm text-chalk mb-3" rows={8} value={text} onChange={(e) => setText(e.target.value)}
+          placeholder="e.g. Section A needs: ML x5, DAA x4 (Mrs. Adarana)... Section B needs: ML x5, CN x4 (Mrs. Parvathi, shared with Section A if applicable)... College starts 9:50, 7 periods of 50 min, lunch 1:10-1:50 after period 4." />
+      </TemplatePicker>
       {others.length > 0 && (
         <details className="mb-3 rounded-md border border-border px-3 py-2">
           <summary className="cursor-pointer text-xs text-mist">Do any teachers or labs also work for another department? Keep their booked times free.</summary>

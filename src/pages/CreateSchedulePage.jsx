@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { FileUp, Sparkles, CloudUpload } from 'lucide-react';
 import AppShell from '../layouts/AppShell';
 import Panel from '../components/primitives/Panel';
 import Button from '../components/primitives/Button';
@@ -9,16 +10,24 @@ import ScheduleTypeGuide from '../components/event/ScheduleTypeGuide';
 import RequirementsHub from '../components/event/RequirementsHub';
 import { useApi } from '../hooks/useApi';
 import { runTask } from '../lib/tasks';
+import { request } from '../lib/request';
+import { spot } from '../utils/spot';
 
 const CATEGORIES = ['tournament', 'fest', 'campaign', 'project', 'meeting', 'personal', 'other'];
 const VISIBILITIES = ['public', 'private', 'unlisted'];
 const inputClass = 'w-full rounded-sm border border-border bg-panel-raised px-3 py-2 text-sm text-chalk';
 const labelClass = 'block text-xs text-mist mb-1.5';
+const MODES = [
+  { id: 'generate', icon: Sparkles, title: 'Create from requirements', text: 'Say what you need in your own words' },
+  { id: 'document', icon: FileUp, title: 'Import existing schedule', text: 'PDF, text or CSV you already have' },
+];
 
 export default function CreateSchedulePage() {
   const navigate = useNavigate();
   const apiFetch = useApi();
-  const [mode, setMode] = useState('manual'); // 'manual' | 'file' | 'document' | 'generate'
+  const [params] = useSearchParams();
+  const [mode, setMode] = useState(() => (params.get('mode') === 'document' ? 'document' : 'generate'));
+  const [dragging, setDragging] = useState(false);
   const [form, setForm] = useState({ name: '', description: '', category: 'other', visibility: 'private', startDate: '', endDate: '', location: '' });
   const update = (field, value) => setForm((f) => ({ ...f, [field]: value }));
   const [submitting, setSubmitting] = useState(false);
@@ -33,23 +42,6 @@ export default function CreateSchedulePage() {
   const [orgContext, setOrgContext] = useState({});
   const [reviewCursor, setReviewCursor] = useState(0);
 
-  async function handleManualSubmit(e) {
-    e.preventDefault();
-    setError(null);
-    if (form.startDate && form.endDate && new Date(form.endDate) < new Date(form.startDate)) {
-      setError('End date must be after the start date.');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const created = await apiFetch('/api/schedules', { method: 'POST', body: JSON.stringify(form) });
-      navigate(`/events/${created._id}`);
-    } catch (err) {
-      setError(err.message);
-      setSubmitting(false);
-    }
-  }
-
   async function handlePreview() {
     if (!file) return;
     setPreviewLoading(true);
@@ -57,18 +49,15 @@ export default function CreateSchedulePage() {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const endpoint = mode === 'document' ? 'from-file/preview-document' : 'from-file/preview';
-      const send = async (extra) => {
+      const send = async (extra, signal) => {
         const token = await window.Clerk?.session?.getToken(); // after any wake-up wait
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/schedules/${endpoint}`, {
+        const body = await request(`${import.meta.env.VITE_API_URL}/api/schedules/from-file/preview-document`, {
           method: 'POST', headers: { ...extra, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: formData,
-        });
-        const body = await res.json().catch(() => null);
-        if (!res.ok || !body) throw new Error(body?.error || 'We could not read that file just now. Please try again in a moment.');
+        }, { signal, timeout: 8 * 60000 });
         return body;
       };
-      // Only documents need the AI; a spreadsheet is read straight away.
-      const data = await (mode === 'document' ? runTask('import', send) : send({}));
+      const data = await runTask('import', send, (id) => apiFetch(`/api/jobs/${id}`));
+      if (!data?.rows) throw new Error('We could not read that file just now. Please try again.');
       setRows(data.rows);
       setReferenceEntries(data.referenceEntries || []);
       setDetectedScheduleType(data.detectedScheduleType || '');
@@ -132,53 +121,48 @@ export default function CreateSchedulePage() {
 
   return (
     <AppShell topBarContent={<h1 className="text-sm font-semibold">New schedule</h1>}>
-      <div className="max-w-2xl">
+      <div className="mx-auto w-full max-w-4xl">
         <style>{`
           @keyframes marshalReviewPulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(227,72,72,0.7); } 50% { box-shadow: 0 0 0 2px rgba(227,72,72,0.2); } }
           .marshal-review-highlight { animation: marshalReviewPulse 0.5s ease-in-out 2; }
         `}</style>
-        <div className="mb-4 flex gap-2">
-          <Button size="sm" variant={mode === 'manual' ? 'primary' : 'secondary'} onClick={() => { setMode('manual'); resetFileState(); }}>Create manually</Button>
-          <Button size="sm" variant={mode === 'file' ? 'primary' : 'secondary'} onClick={() => { setMode('file'); resetFileState(); }}>Create from CSV</Button>
-          <Button size="sm" variant={mode === 'document' ? 'primary' : 'secondary'} onClick={() => { setMode('document'); resetFileState(); }}>Import existing schedule</Button>
-          <Button size="sm" variant={mode === 'generate' ? 'primary' : 'secondary'} onClick={() => { setMode('generate'); resetFileState(); }}>Create from requirements</Button>
+        <div className="mb-5 grid gap-3 sm:grid-cols-2">
+          {MODES.map(({ id, icon: Icon, title, text }, i) => (
+            <button key={id} type="button" aria-pressed={mode === id} disabled={previewLoading || submitting} onPointerMove={spot}
+              onClick={() => { if (mode !== id) { setMode(id); setError(null); resetFileState(); } }} style={{ '--i': i }}
+              className={`rise spotlight flex items-center gap-3 rounded-xl border p-4 text-left transition hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60 ${mode === id ? 'border-amber bg-amber/10 shadow-lg shadow-amber/10' : 'border-border bg-panel hover:border-amber/50'}`}>
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${mode === id ? 'bg-amber text-ink' : 'bg-panel-raised text-amber'}`}><Icon size={20} /></span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-chalk">{title}</span>
+                <span className="block text-xs text-mist">{text}</span>
+              </span>
+            </button>
+          ))}
         </div>
-        {mode === 'manual' && (
-          <Panel>
-            <form onSubmit={handleManualSubmit} className="space-y-4">
-              <div><label className={labelClass}>Name *</label><input required className={inputClass} value={form.name} onChange={(e) => update('name', e.target.value)} /></div>
-              <div><label className={labelClass}>Description</label><textarea className={inputClass} rows={3} value={form.description} onChange={(e) => update('description', e.target.value)} /></div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className={labelClass}>Category</label><select className={inputClass} value={form.category} onChange={(e) => update('category', e.target.value)}>{CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></div>
-                <div><label className={labelClass}>Visibility</label><select className={inputClass} value={form.visibility} onChange={(e) => update('visibility', e.target.value)}>{VISIBILITIES.map((v) => <option key={v} value={v}>{v}</option>)}</select></div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className={labelClass}>Start date</label><input type="date" className={inputClass} value={form.startDate} onChange={(e) => update('startDate', e.target.value)} /></div>
-                <div><label className={labelClass}>End date</label><input type="date" className={inputClass} value={form.endDate} onChange={(e) => update('endDate', e.target.value)} /></div>
-              </div>
-              <div><label className={labelClass}>Location</label><input className={inputClass} value={form.location} onChange={(e) => update('location', e.target.value)} /></div>
-              {error && <p className="text-sm text-critical">{error}</p>}
-              <Button type="submit" variant="primary" disabled={submitting}>{submitting ? 'Creating…' : 'Create schedule'}</Button>
-            </form>
-          </Panel>
-        )}
-        {mode === 'generate' && (
+        {/* Kept mounted, so switching tabs never throws away a half-written request. */}
+        <div className={mode === 'generate' ? '' : 'hidden'}>
           <RequirementsHub form={form} update={update} onCreated={(id) => navigate(`/events/${id}`)} />
-        )}
-        {(mode === 'file' || mode === 'document') && fileStep === 'select' && (
+        </div>
+        {mode === 'document' && fileStep === 'select' && (
           <Panel>
-            {mode === 'document' && <ScheduleTypeGuide />}
-            <p className="text-xs text-mist mb-3">
-              {mode === 'file'
-                ? 'CSV columns: title, activityType, scheduledStart, durationMinutes, venue, description, participantEmails (semicolon-separated), requiredResources (semicolon-separated)'
-                : 'Upload a MARSHAL-template CSV for an instant, reliable import, or a PDF/TXT/Markdown document to have it read and extracted. Use UNDEFINED for anything genuinely unknown.'}
+            <ScheduleTypeGuide />
+            <p className="mb-3 text-xs text-mist">
+              Upload a PDF, text, Markdown or CSV file and MARSHAL will read it for you. Write UNDEFINED for anything you don&apos;t know.
             </p>
-            <input type="file" accept={mode === 'file' ? '.csv' : '.pdf,.txt,.md,.csv'} onChange={(e) => setFile(e.target.files[0])} className="text-sm mb-3" />
-            {error && <p className="text-sm text-critical mb-3">{error}</p>}
+            <label
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); }}
+              className={`mb-3 flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition focus-within:border-amber hover:border-amber/70 ${dragging ? 'border-amber bg-amber/10' : 'border-border'}`}>
+              <CloudUpload size={28} className="text-amber" />
+              <span className="max-w-full break-words text-sm text-chalk">{file ? file.name : 'Tap to choose a file, or drop it here'}</span>
+              <input type="file" accept=".pdf,.txt,.md,.csv" onChange={(e) => setFile(e.target.files[0] || null)} className="sr-only" />
+            </label>
+            {error && <p role="alert" className="mb-3 text-sm text-critical">{error}</p>}
             <Button variant="primary" onClick={handlePreview} disabled={!file || previewLoading}>{previewLoading ? 'Reading…' : 'Preview'}</Button>
           </Panel>
         )}
-        {(mode === 'file' || mode === 'document') && fileStep === 'preview' && (
+        {mode === 'document' && fileStep === 'preview' && (
           <Panel>
             {detectedScheduleType && <div className="mb-3 rounded-sm bg-panel-raised px-3 py-2 text-sm">Detected: <span className="font-medium">{detectedScheduleType}</span></div>}
             {(orgContext.orgName || orgContext.department || orgContext.academicTerm || orgContext.location) && (
@@ -199,11 +183,11 @@ export default function CreateSchedulePage() {
             <h2 className="text-sm font-medium mb-3">Schedule details</h2>
             <div className="space-y-3 mb-5">
               <div><label className={labelClass}>Name *</label><input className={inputClass} value={form.name} onChange={(e) => update('name', e.target.value)} placeholder="e.g. VBIT Cultural Fest 2026" /></div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div><label className={labelClass}>Category</label><select className={inputClass} value={form.category} onChange={(e) => update('category', e.target.value)}>{CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></div>
                 <div><label className={labelClass}>Visibility</label><select className={inputClass} value={form.visibility} onChange={(e) => update('visibility', e.target.value)}>{VISIBILITIES.map((v) => <option key={v} value={v}>{v}</option>)}</select></div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div><label className={labelClass}>Start date</label><input type="date" className={inputClass} value={form.startDate} onChange={(e) => update('startDate', e.target.value)} /></div>
                 <div><label className={labelClass}>End date</label><input type="date" className={inputClass} value={form.endDate} onChange={(e) => update('endDate', e.target.value)} /></div>
               </div>

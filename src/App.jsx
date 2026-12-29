@@ -1,4 +1,5 @@
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route } from 'react-router-dom';
+import SchedulesPage from './pages/SchedulesPage';
 import LandingPage from './pages/LandingPage';
 import SignInPage from './pages/SignInPage';
 import SignUpPage from './pages/SignUpPage';
@@ -21,8 +22,10 @@ export default function App() {
       {/* Genuinely auth-only: no logged-out version makes sense here. */}
       <Route element={<ProtectedRoute />}>
         <Route path="/app" element={<DashboardPage />} />
+        <Route path="/schedules" element={<SchedulesPage />} />
         <Route path="/schedules/new" element={<CreateSchedulePage />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

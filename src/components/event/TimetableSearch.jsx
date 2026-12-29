@@ -48,6 +48,7 @@ export default function TimetableSearch({ scheduleId, entries, accessCode, refre
   const [query, setQuery] = useState('');
   const [free, setFree] = useState('');
   const [at, setAt] = useState('');
+  const [picking, setPicking] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -68,26 +69,30 @@ export default function TimetableSearch({ scheduleId, entries, accessCode, refre
   const freeList = free ? freeAt(index, free, iso, minute, entries, saved) : [];
 
   return (
-    <section aria-label="Search the timetable" className="rounded-md border border-border bg-panel p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-0 flex-1 basis-64">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search the timetable"
-            placeholder="Search a teacher, subject, room or section"
-            className="min-h-11 w-full rounded-full border border-border bg-panel-raised pl-9 pr-3 text-sm text-chalk outline-none focus:border-amber" />
-        </label>
-        <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Check another day and time"
-          className="min-h-11 rounded-sm border border-border bg-panel-raised px-2 text-sm text-chalk [color-scheme:dark]" />
-        {at && <button type="button" onClick={() => setAt('')} className="min-h-11 text-xs text-amber">Back to now</button>}
-      </div>
+    <section aria-label="Search the timetable" className="rounded-lg border border-amber/40 bg-linear-to-b from-amber/10 to-panel p-3 shadow-lg shadow-amber/5 sm:p-4">
+      <label className="relative block">
+        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-amber" />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search the timetable"
+          placeholder="Search teacher, subject, room, section"
+          className="min-h-12 w-full rounded-full border border-border bg-panel-raised pl-11 pr-4 text-base text-chalk outline-none transition focus:border-amber focus:shadow-[0_0_0_4px_rgb(227_167_46/0.18)]" />
+      </label>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
         {[['Teacher', 'Free teachers'], ['Room', 'Empty rooms']].map(([type, label]) => (
-          <button key={type} type="button" onClick={() => setFree(free === type ? '' : type)}
-            className={`min-h-9 rounded-full border px-3 text-xs ${free === type ? 'border-amber text-amber' : 'border-border text-mist'}`}>{label}</button>
+          <button key={type} type="button" onClick={() => setFree(free === type ? '' : type)} aria-pressed={free === type}
+            className={`min-h-10 rounded-full border px-3 text-xs transition active:scale-95 ${free === type ? 'border-amber bg-amber/15 text-amber' : 'border-border text-chalk hover:border-amber/60'}`}>{label}</button>
         ))}
-        <span className="text-xs text-mist">{at ? 'Showing' : 'Live'} · {weekdayOf(iso)} {clock}</span>
+        <button type="button" onClick={() => { setPicking(!picking); setAt('') }} aria-pressed={picking}
+          className={`min-h-10 rounded-full border px-3 text-xs transition active:scale-95 ${picking ? 'border-amber bg-amber/15 text-amber' : 'border-border text-chalk hover:border-amber/60'}`}>Other time</button>
+        <span className="col-span-3 flex items-center gap-1.5 text-xs text-mist sm:ml-auto">
+          <span className={`h-2 w-2 rounded-full ${at ? 'bg-warning' : 'animate-pulse bg-success'}`} />
+          {at ? 'Showing' : 'Live'} · {weekdayOf(iso)} {clock}
+        </span>
       </div>
+      {picking && (
+        <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Check another day and time"
+          className="mt-2 min-h-11 w-full rounded-sm border border-border bg-panel-raised px-2 text-sm text-chalk [color-scheme:dark] sm:w-64" />
+      )}
 
       {free && (
         <div className="mt-3 flex flex-wrap gap-2">

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { Bell, X } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
@@ -7,7 +8,7 @@ import { useApi } from '../../hooks/useApi';
 // which also renders for anonymous public-schedule viewers, so the
 // auth check has to live here rather than assuming AppShell's caller
 // always has a session.
-export default function NotificationBell() {
+export default function NotificationBell({ label }) {
   const { isLoaded, isSignedIn } = useAuth();
   const apiFetch = useApi();
   const [notifications, setNotifications] = useState([]);
@@ -15,7 +16,7 @@ export default function NotificationBell() {
 
   useEffect(() => {
     if (!isSignedIn) return;
-    apiFetch('/api/notifications').then(setNotifications).catch(() => {});
+    apiFetch('/api/notifications').then((list) => Array.isArray(list) && setNotifications(list)).catch(() => {});
   }, [isSignedIn]);
 
   if (!isLoaded || !isSignedIn) return null;
@@ -24,9 +25,12 @@ export default function NotificationBell() {
 
   async function handleOpen() {
     setOpen(true);
-    if (unreadCount > 0) {
+    if (unreadCount === 0) return;
+    try {
       await apiFetch('/api/notifications/read-all', { method: 'PATCH' });
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    } catch {
+      // Still unread next time; nothing to tell the viewer.
     }
   }
 
@@ -35,28 +39,28 @@ export default function NotificationBell() {
       <button
         aria-label="Notifications"
         onClick={handleOpen}
-        className="relative flex h-11 w-11 items-center justify-center rounded-sm text-mist transition-colors hover:bg-panel hover:text-chalk"
+        className={`relative flex flex-col items-center justify-center gap-0.5 rounded-sm text-mist transition hover:bg-panel hover:text-chalk ${label ? 'min-h-11 min-w-14' : 'h-11 w-11'}`}
       >
         <Bell size={20} />
-        {unreadCount > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber" />}
+        {label && <span className="text-[11px]">{label}</span>}
+        {unreadCount > 0 && <span className="absolute right-2 top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-amber" />}
       </button>
 
-      {open && (
+      {open && createPortal(
         // Centered overlay rather than an anchored dropdown — this
         // button renders in both the desktop side rail and the mobile
-        // bottom bar, two very different positions, and a fixed
-        // anchor point would need separate handling for each.
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-20 px-4" onClick={() => setOpen(false)}>
-          <div className="w-full max-w-sm rounded-md border border-border bg-panel shadow-xl" onClick={(e) => e.stopPropagation()}>
+        // bottom bar, two very different positions.
+        <div className="fixed inset-0 z-[65] flex items-start justify-center bg-black/60 px-4 pt-20 text-chalk" onClick={() => setOpen(false)}>
+          <div className="rise w-full max-w-sm rounded-lg border border-border bg-panel shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <h2 className="text-sm font-semibold">Notifications</h2>
-              <button onClick={() => setOpen(false)} aria-label="Close" className="text-mist hover:text-chalk">
+              <button onClick={() => setOpen(false)} aria-label="Close" className="p-2 text-mist hover:text-chalk">
                 <X size={18} />
               </button>
             </div>
             <div className="max-h-96 overflow-y-auto">
               {notifications.length === 0 ? (
-                <p className="p-4 text-sm text-mist">Nothing yet.</p>
+                <p className="p-6 text-center text-sm text-mist">You&apos;re all caught up.</p>
               ) : (
                 notifications.map((n) => (
                   <div key={n._id} className="border-b border-border px-4 py-3 text-sm last:border-0">{n.message}</div>
@@ -64,7 +68,8 @@ export default function NotificationBell() {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

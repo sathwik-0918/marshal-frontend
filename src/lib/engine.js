@@ -59,8 +59,10 @@ export function wake() {
     const started = Date.now()
     if (snapshot.status !== 'ready') set({ status: 'checking', since: started })
     let knocked = 0
+    let spent = 0 // only time the page was really running
     let visited = 0
-    while (Date.now() - started < GIVE_UP) {
+    while (spent < GIVE_UP) {
+      const turn = Date.now()
       if (Date.now() - knocked > 25000 && door()) { knock(door()); knocked = Date.now() }
       const body = await status()
       if (body.wakeUrl && !DIRECT && body.wakeUrl !== load('marshal-wake')) {
@@ -78,6 +80,7 @@ export function wake() {
       if (snapshot.status !== 'waking') set({ status: 'waking', since: started })
       if (Date.now() - visited > 60000 && door()) { visit(door()); visited = Date.now() }
       await sleep(4000)
+      spent += Math.min(Date.now() - turn, 25000)
     }
     set({ status: 'stuck' })
     throw new Error('The assistant did not wake up. Check your internet connection and try again.')

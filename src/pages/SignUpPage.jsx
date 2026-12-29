@@ -1,14 +1,11 @@
 import { SignUp } from '@clerk/clerk-react';
+import AuthLayout from '../components/ui/AuthLayout';
 
 export default function SignUpPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ink">
-      <SignUp
-        routing="path"
-        path="/sign-up"
-        signInUrl="/sign-in"
-        fallbackRedirectUrl="/app"
-      />
-    </div>
+    <AuthLayout>
+      <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" fallbackRedirectUrl="/app"
+        fallback={<p className="text-sm text-mist">Opening sign up…</p>} />
+    </AuthLayout>
   );
 }

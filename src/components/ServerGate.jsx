@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { clock, estimate, left, record } from '../lib/timings'
 import useElapsed from '../hooks/useElapsed'
 import ProgressBar from './ProgressBar'
@@ -44,6 +45,9 @@ function Starting({ since, onSkip }) {
 export default function ServerGate({ children }) {
   const [ready, setReady] = useState(false)
   const [since] = useState(() => Date.now())
+  const { pathname } = useLocation()
+  // Visitors see the home and sign-in pages at once; the server wakes meanwhile.
+  const open = pathname === '/' || pathname.startsWith('/sign-')
 
   useEffect(() => {
     if (ready) return undefined
@@ -63,5 +67,5 @@ export default function ServerGate({ children }) {
     return () => { stopped = true }
   }, [ready, since])
 
-  return ready ? children : <Starting since={since} onSkip={() => setReady(true)} />
+  return ready || open ? children : <Starting since={since} onSkip={() => setReady(true)} />
 }

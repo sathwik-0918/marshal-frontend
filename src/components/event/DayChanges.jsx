@@ -35,11 +35,12 @@ export default function DayChanges({ scheduleId, canEdit, entries = [], accessCo
   return (
     <section className="rounded-md border border-border bg-panel p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <CalendarClock size={16} className="text-amber" />
-        <h2 className="mr-auto text-sm font-semibold text-chalk">Check a date</h2>
-        <button type="button" onClick={() => setOpen(today())} className="min-h-10 rounded-full border border-border px-3 text-xs text-chalk hover:border-amber">Today</button>
+        <h2 className="mr-auto flex w-full items-center gap-2 text-sm font-semibold text-chalk sm:w-auto">
+          <CalendarClock size={16} className="text-amber" /> Check a date
+        </h2>
+        <button type="button" onClick={() => setOpen(today())} className="min-h-10 flex-1 rounded-full border border-border px-4 text-xs text-chalk hover:border-amber sm:flex-none">Today</button>
         <input type="date" value={open} onChange={(e) => setOpen(e.target.value)} aria-label="Choose a date"
-          className="min-h-10 rounded-sm border border-border bg-panel-raised px-2 text-sm text-chalk [color-scheme:dark]" />
+          className="min-h-10 flex-1 sm:flex-none rounded-sm border border-border bg-panel-raised px-2 text-sm text-chalk [color-scheme:dark]" />
       </div>
 
       {!!upcoming.length && (

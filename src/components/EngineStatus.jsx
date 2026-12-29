@@ -17,7 +17,7 @@ function Waking({ since }) {
         <span>Waking the assistant</span><span className="tabular-nums text-amber">{clock(elapsed)}</span>
       </p>
       <ProgressBar elapsed={elapsed} expected={expected} label="Waking the assistant" />
-      <p className="text-xs text-mist">{left(elapsed, expected)}. It was asleep and your visit started it. You can look at your timetables meanwhile.</p>
+      <p className="text-xs text-mist">{left(elapsed, expected)}. It was asleep and your visit is starting it. Feel free to look around.</p>
     </div>
   )
 }
@@ -40,7 +40,7 @@ export default function EngineStatus() {
   const { status, since, woke } = useSyncExternalStore(subscribe, getEngine)
   const busy = useSyncExternalStore(onTasks, getTasks).length > 0 // its card already shows a timer
   return (
-    <div role="status" className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-3 right-3 z-[60] flex md:bottom-3">
+    <div role="status" className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-3 right-3 z-[60] flex md:bottom-3 md:left-[5.5rem]">
       <div className="pointer-events-auto max-w-full">
         {!busy && (status === 'checking' || status === 'waking') && <Waking since={since} />}
         {status === 'ready' && <Ready woke={woke} />}

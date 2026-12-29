@@ -1,6 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
-import { MapPin, Calendar, Plus, Users } from 'lucide-react';
+import { MapPin, Calendar, Plus, Users, CalendarPlus, Share2, SlidersHorizontal } from 'lucide-react';
+import Sheet from '../components/ui/Sheet';
+import Loader from '../components/ui/Loader';
 import AppShell from '../layouts/AppShell';
 import Panel from '../components/primitives/Panel';
 import Button from '../components/primitives/Button';
@@ -52,6 +54,9 @@ export default function EventPage() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [changes, setChanges] = useState({});
   const [removedItems, setRemovedItems] = useState([]);
+  const [showTools, setShowTools] = useState(false);
+  const closeTools = useCallback(() => setShowTools(false), []);
+  const loadedFor = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,10 +84,12 @@ export default function EventPage() {
         setReferenceEntries(referenceEntriesRes);
         setChanges(changeMap);
         setRemovedItems(removedList);
+        loadedFor.current = eventId;
         setStatus('ready');
       } catch (err) {
         if (cancelled) return;
-        setStatus(err.status === 403 ? 'denied' : 'error');
+        // A failed refresh keeps the timetable already on screen.
+        setStatus((s) => (err.status === 403 ? 'denied' : s === 'ready' && loadedFor.current === eventId ? s : 'error'));
       }
     }
     load();
@@ -107,26 +114,35 @@ export default function EventPage() {
     [view, activities, viewerId]
   );
 
-  if (status === 'loading') {
-    return <div className="flex h-screen items-center justify-center bg-ink text-mist text-sm">Loading...</div>;
-  }
+  if (status === 'loading') return <Loader text="Opening the timetable…" />;
   if (status === 'denied') {
     return <PrivateAccessGate showError={attemptedCode} onSubmitCode={(code) => { setAttemptedCode(true); setAccessCode(code); }} />;
   }
   if (status === 'error') {
-    return <div className="flex h-screen items-center justify-center bg-ink text-mist text-sm">Couldn't load this event. It may not exist, or the server may be unreachable.</div>;
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-ink px-6 text-center text-sm text-mist">
+        <p>We couldn&apos;t open this timetable. It may have been removed, or your connection dropped.</p>
+        <button type="button" onClick={() => { setStatus('loading'); setRefreshTick((t) => t + 1); }} className="min-h-11 rounded-lg border border-border px-5 text-chalk hover:border-amber">Try again</button>
+      </div>
+    );
   }
+
+  const tools = isTimetable && canEdit ? [
+    { label: 'People and notifications', hint: 'Add teachers and students', icon: Users, run: () => setShowDirectory(true) },
+    !limited && { label: 'Add a year', hint: 'Build another year alongside this one', icon: CalendarPlus, run: () => setShowYear(true) },
+    { label: 'Share and departments', hint: 'Links and who can edit', icon: Share2, run: () => setShowCollege(true) },
+  ].filter(Boolean) : [];
+  const downloads = { scheduleId: eventId, accessCode: accessCode || schedule.accessCode, name: schedule.name };
 
   return (
     <AppShell
       topBarContent={
         <>
-          <div>
-            <h1 className="text-sm font-semibold">{schedule.name}</h1>
-            <p className="text-xs text-mist">{schedule.status} · {schedule.location}</p>
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-semibold">{schedule.name}</h1>
+            <p className="truncate text-xs text-mist">{[schedule.status, schedule.location].filter(Boolean).join(' · ')}</p>
           </div>
-          {canAsk && <Button variant="primary" size="sm" onClick={() => setChatOpen(true)}>Report a problem</Button>}
-          {!isMember && <span className="text-xs text-mist">Public view</span>}
+          {!isMember && <span className="shrink-0 text-xs text-mist">Public view</span>}
         </>
       }
       inspector={
@@ -146,22 +162,40 @@ export default function EventPage() {
       }
       onChatClick={canAsk ? () => setChatOpen(true) : undefined}
     >
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6">
+        {isTimetable && <TimetableSearch scheduleId={eventId} entries={referenceEntries} accessCode={accessCode} refreshKey={refreshTick} />}
         <PendingProposals scheduleId={eventId} canDecide={canEdit} onDecided={() => setRefreshTick((t) => t + 1)} />
 
-        {isTimetable && canEdit && (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setShowDirectory(true)}><Users size={14} /> People and notifications</Button>
-            {!limited && <Button variant="secondary" size="sm" onClick={() => setShowYear(true)}>Add a year</Button>}
-            <Button variant="secondary" size="sm" onClick={() => setShowCollege(true)}>Share and departments</Button>
-          </div>
+        {isTimetable && (
+          <>
+            <div className="hidden flex-wrap items-center justify-end gap-2 md:flex">
+              {tools.map(({ label, icon: Icon, run }) => <Button key={label} variant="secondary" size="sm" onClick={run}><Icon size={14} /> {label}</Button>)}
+              <ExportButtons {...downloads} />
+            </div>
+            <button type="button" onClick={() => setShowTools(true)} className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-border bg-panel px-4 text-left text-sm transition active:scale-[0.98] md:hidden">
+              <SlidersHorizontal size={18} className="text-amber" />
+              <span className="flex-1">{tools.length ? 'Manage, share and download' : 'Download or print'}</span>
+            </button>
+          </>
         )}
-        {isTimetable && <ExportButtons scheduleId={eventId} accessCode={accessCode || schedule.accessCode} name={schedule.name} />}
+        {showTools && (
+          <Sheet title="Timetable tools" onClose={closeTools}>
+            <div className="space-y-2">
+              {tools.map(({ label, hint, icon: Icon, run }) => (
+                <button key={label} type="button" onClick={() => { setShowTools(false); run(); }} className="flex min-h-14 w-full items-center gap-3 rounded-lg border border-border px-4 text-left transition hover:border-amber/70 active:scale-[0.98]">
+                  <Icon size={18} className="shrink-0 text-amber" />
+                  <span className="min-w-0"><span className="block text-sm">{label}</span><span className="block text-xs text-mist">{hint}</span></span>
+                </button>
+              ))}
+              <p className="pt-3 text-xs text-mist">Download or print</p>
+              <ExportButtons {...downloads} stacked />
+            </div>
+          </Sheet>
+        )}
         {showCollege && <CollegePanel scheduleId={eventId} onClose={() => setShowCollege(false)} onChanged={() => setRefreshTick((t) => t + 1)} />}
         {showDirectory && <PeopleDirectory scheduleId={eventId} isOwner={viewerRole === 'owner'} onClose={() => setShowDirectory(false)} />}
         {showYear && <AddYearPanel scheduleId={eventId} entries={referenceEntries} isOwner={viewerRole === 'owner'}
           onClose={() => setShowYear(false)} onChanged={() => setRefreshTick((t) => t + 1)} />}
-        {isTimetable && <TimetableSearch scheduleId={eventId} entries={referenceEntries} accessCode={accessCode} refreshKey={refreshTick} />}
         {isTimetable && <DayChanges key={refreshTick} scheduleId={eventId} canEdit={canEdit} entries={referenceEntries} accessCode={accessCode} />}
         {hasReferenceEntries && <ReferenceScheduleView referenceEntries={referenceEntries} schedule={schedule} changes={changes} />}
         {isExamLike && hasActivities && <ExamTimetableView activities={activities} schedule={schedule} changes={changes} removed={removedItems} />}

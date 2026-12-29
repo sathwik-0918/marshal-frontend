@@ -1,4 +1,5 @@
 import { useAuth } from '@clerk/clerk-react';
+import { request } from '../lib/request';
 import { aiKind, runTask } from '../lib/tasks';
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -10,35 +11,24 @@ export function useApi() {
   const { getToken } = useAuth();
 
   return async function apiFetch(path, options = {}) {
-    async function call(extra) {
+    const { timeout, signal, ...rest } = options;
+    async function send(to, init, extra, limits) {
       // Read the sign-in token now, after any wake-up wait: it expires in about a minute.
-      let token = null;
-      try {
-        token = await getToken();
-      } catch {
-        // No active session — proceed as an anonymous request.
-      }
-
-      const headers = { 'Content-Type': 'application/json', ...options.headers, ...extra };
+      const token = await getToken().catch(() => null);
+      const headers = { 'Content-Type': 'application/json', ...init.headers, ...extra };
       if (token) headers.Authorization = `Bearer ${token}`;
-
-      let res;
-      try {
-        res = await fetch(`${API_URL}${path}`, { ...options, headers });
-      } catch (err) {
-        if (err.name === 'AbortError') throw err;
-        throw new Error('Could not reach the server. Check your internet connection and try again.');
-      }
-      const data = await res.json().catch(() => null);
-
-      if (!res.ok) {
-        const error = new Error(data?.error || 'Something went wrong on our side. Please try again in a moment.');
-        error.status = res.status; // so callers can branch on 403 vs other failures without string-matching messages
-        throw error;
-      }
-      return data;
+      return request(`${API_URL}${to}`, { ...init, headers }, limits);
     }
-    const kind = aiKind(path, options.method);
-    return kind ? runTask(kind, call) : call();
+
+    const kind = aiKind(path, rest.method);
+    if (kind) {
+      return runTask(
+        kind,
+        (extra, abort) => send(path, rest, extra, { signal: abort, timeout: 8 * 60000 }),
+        (id) => send(`/api/jobs/${id}`, {}, {}, { timeout: 30000 }),
+      );
+    }
+    const quick = !rest.method || rest.method === 'GET';
+    return send(path, rest, {}, { signal, timeout: timeout || (quick ? 90000 : 300000) });
   };
 }

@@ -74,3 +74,52 @@ body {
 }
 @keyframes progress-stripes { to { background-position-x: -17px; } }
 @media (prefers-reduced-motion: reduce) { .progress-stripes { animation: none; } }
+
+/* ---------- Motion and polish (utilities still win over these) ---------- */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes drift { to { transform: translate3d(48px, 32px, 0) scale(1.15); } }
+@keyframes slide-x { to { background-position-x: -300%; } }
+@keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes float { 50% { transform: translateY(-8px); } }
+@keyframes halo { from { opacity: 0.6; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-side { from { transform: translateX(100%); } }
+
+@layer components {
+  /* "backwards" on purpose: a filled transform would trap fixed pop-ups inside. */
+  .rise { animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+  .aurora { position: absolute; border-radius: 9999px; filter: blur(80px); pointer-events: none; animation: drift 14s ease-in-out infinite alternate; }
+  .grid-bg {
+    background-image: linear-gradient(var(--color-border) 1px, transparent 1px), linear-gradient(90deg, var(--color-border) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at 50% 0, #000 10%, transparent 70%);
+  }
+  .text-shine {
+    background: linear-gradient(90deg, var(--color-amber), var(--color-cat-fest), var(--color-cat-campaign), var(--color-amber)) 0 0 / 300% 100%;
+    background-clip: text; color: transparent; animation: slide-x 9s linear infinite;
+  }
+  .btn-glow { position: relative; overflow: hidden; box-shadow: 0 8px 22px -8px rgb(227 167 46 / 0.65); }
+  .btn-glow::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+    background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.5) 50%, transparent 65%); transition: transform 0.7s;
+  }
+  .btn-glow:hover::after { transform: translateX(120%); }
+  .spotlight { position: relative; isolation: isolate; }
+  .spotlight::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity 0.3s;
+    background: radial-gradient(260px at var(--x, 50%) var(--y, 0%), rgb(227 167 46 / 0.18), transparent 70%);
+  }
+  .spotlight:hover::before { opacity: 1; }
+  .marquee { display: flex; width: max-content; animation: marquee 36s linear infinite; }
+  .marquee:hover { animation-play-state: paused; }
+  .float { animation: float 6s ease-in-out infinite; }
+  .halo::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--color-amber); animation: halo 2s ease-out infinite; pointer-events: none; }
+  .sheet { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  @media (min-width: 40rem) { .sheet { animation-name: sheet-side; } }
+}
+
+/* Phones zoom into fields smaller than 16px. */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
+/* Large monitors and TVs: everything grows together. */
+@media (min-width: 1920px) { html { font-size: 112.5%; } }
+@media (min-width: 2560px) { html { font-size: 137.5%; } }

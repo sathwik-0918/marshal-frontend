@@ -20,6 +20,7 @@ function Card({ task }) {
           ? `Waking the assistant first. Your request will start by itself. ${left(elapsed, expected)}.`
           : `${task.stage || 'Working on it'} \u00B7 ${left(elapsed, expected)}`}
       </p>
+      <p className="text-[11px] text-mist">You can switch to another app. Just don&apos;t close this tab, and your result will be here.</p>
     </div>
   )
 }

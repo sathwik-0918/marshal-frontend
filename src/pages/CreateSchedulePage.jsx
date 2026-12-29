@@ -8,6 +8,7 @@ import ReferenceEntryRow from '../components/event/ReferenceEntryRow';
 import ScheduleTypeGuide from '../components/event/ScheduleTypeGuide';
 import RequirementsHub from '../components/event/RequirementsHub';
 import { useApi } from '../hooks/useApi';
+import { runTask } from '../lib/tasks';
 
 const CATEGORIES = ['tournament', 'fest', 'campaign', 'project', 'meeting', 'personal', 'other'];
 const VISIBILITIES = ['public', 'private', 'unlisted'];
@@ -56,13 +57,18 @@ export default function CreateSchedulePage() {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const token = await window.Clerk?.session?.getToken();
       const endpoint = mode === 'document' ? 'from-file/preview-document' : 'from-file/preview';
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/schedules/${endpoint}`, {
-        method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Preview failed');
+      const send = async (extra) => {
+        const token = await window.Clerk?.session?.getToken(); // after any wake-up wait
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/schedules/${endpoint}`, {
+          method: 'POST', headers: { ...extra, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: formData,
+        });
+        const body = await res.json().catch(() => null);
+        if (!res.ok || !body) throw new Error(body?.error || 'We could not read that file just now. Please try again in a moment.');
+        return body;
+      };
+      // Only documents need the AI; a spreadsheet is read straight away.
+      const data = await (mode === 'document' ? runTask('import', send) : send({}));
       setRows(data.rows);
       setReferenceEntries(data.referenceEntries || []);
       setDetectedScheduleType(data.detectedScheduleType || '');

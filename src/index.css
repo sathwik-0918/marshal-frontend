@@ -65,3 +65,12 @@ body {
   outline: 2px solid var(--color-amber);
   outline-offset: 2px;
 }
+
+/* Stripes that drift backwards make a wait feel shorter (Harrison et al., CHI 2010). */
+.progress-stripes {
+  background-image: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.28) 0 6px, transparent 6px 12px);
+  background-size: 17px 100%;
+  animation: progress-stripes 0.8s linear infinite;
+}
+@keyframes progress-stripes { to { background-position-x: -17px; } }
+@media (prefers-reduced-motion: reduce) { .progress-stripes { animation: none; } }

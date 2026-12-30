@@ -21,18 +21,19 @@ const stripTitle = (name) => name.replace(TITLES, '').replace(HONORIFIC, '').tri
 
 function parts(name) {
   const tokens = stripTitle(name).toLowerCase().split(/[\s.]+/).filter(Boolean)
-  return { words: tokens.filter((t) => t.length > 1).sort(), initials: tokens.filter((t) => t.length === 1) }
+  return { words: tokens.filter((t) => t.length > 1), initials: tokens.filter((t) => t.length === 1) }
 }
 
 // "R. Kiran", "Kiran R" and "Mr. R.Kiran" are one person; "S.Kiran" is another.
+// "Lal Bahadhur" and "Lalbahadur" are the same name written two ways.
 export function personKey(name) {
   const { words, initials } = parts(name)
-  return words.length ? `${words.join(' ')}|${initials.join('')}` : name.trim().toLowerCase()
+  return words.length ? `${words.join('').replace(/([dt])h/g, '$1')}|${initials.join('')}` : name.trim().toLowerCase()
 }
 
 export const samePeople = (text) => splitNames(text).map(personKey).sort().join('+')
 
-export function teacherProblems(entries) {
+export function teacherProblems(entries, kept = new Set()) {
   const people = new Map()
   const titled = { names: new Set(), first: -1 }
   entries.forEach((entry, i) => {
@@ -51,7 +52,7 @@ export function teacherProblems(entries) {
   const all = [...people.values()]
   const within = (a, b) => a.every((t) => b.includes(t))
   // A name that fits inside another ("Kiran" and "R.Kiran") could be either: ask for the full one.
-  const short = all.filter((a) => a.words.length)
+  const short = all.filter((a) => a.words.length && !kept.has(a.key))
     .map((a) => ({ ...a, choices: all.filter((b) => b.key !== a.key && within(a.words, b.words) && within(a.initials, b.initials)).map((b) => b.name) }))
     .filter((a) => a.choices.length)
   return { titled, short, count: titled.names.size + short.length }

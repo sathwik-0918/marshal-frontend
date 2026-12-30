@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 const action = 'min-h-11 rounded-lg border border-border px-3 text-sm text-chalk transition hover:border-amber disabled:opacity-40'
 
-function ShortName({ person, onRename, onShow }) {
+function ShortName({ person, onRename, onKeep, onShow }) {
   const [full, setFull] = useState('')
   return (
     <div className="space-y-2 rounded-lg bg-panel p-3">
@@ -14,13 +14,14 @@ function ShortName({ person, onRename, onShow }) {
         <input value={full} onChange={(e) => setFull(e.target.value)} placeholder="Or type the full name" aria-label={`Full name for ${person.name}`}
           className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-panel-raised px-3 text-sm text-chalk" />
         <button type="submit" className={action} disabled={!full.trim()}>Use for all</button>
-        <button type="button" className={action} onClick={() => onShow(person.first)}>Different people? Edit each</button>
+        <button type="button" className={action} onClick={() => onKeep(person.key)}>Different teacher, keep it</button>
+        <button type="button" className={action} onClick={() => onShow(person.first)}>Edit each class</button>
       </form>
     </div>
   )
 }
 
-export default function TeacherFixes({ problems, onRemoveTitles, onRename, onShow }) {
+export default function TeacherFixes({ problems, onRemoveTitles, onRename, onKeep, onShow }) {
   if (!problems.count) return null
   const titled = [...problems.titled.names]
   return (
@@ -38,7 +39,7 @@ export default function TeacherFixes({ problems, onRemoveTitles, onRename, onSho
           </div>
         </div>
       )}
-      {problems.short.map((person) => <ShortName key={person.key} person={person} onRename={onRename} onShow={onShow} />)}
+      {problems.short.map((person) => <ShortName key={person.key} person={person} onRename={onRename} onKeep={onKeep} onShow={onShow} />)}
     </section>
   )
 }

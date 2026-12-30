@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import TeacherFixes from '../components/event/TeacherFixes';
+import TimetableCheck from '../components/event/TimetableCheck';
 import { cleanTimetable, entryProblems, removeTitles, renameTeacher, teacherProblems, withFaculty } from '../utils/teacherNames';
 import { Busy } from '../components/ui/Busy';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -44,6 +45,8 @@ export default function CreateSchedulePage() {
   const [additionalNotes, setAdditionalNotes] = useState('');
   const [orgContext, setOrgContext] = useState({});
   const [reviewCursor, setReviewCursor] = useState(0);
+  const [warning, setWarning] = useState('');
+  const [kept, setKept] = useState(() => new Set()); // short names confirmed as separate teachers
 
   async function handlePreview() {
     if (!file) return;
@@ -61,6 +64,8 @@ export default function CreateSchedulePage() {
       const data = await runTask('import', send, (id) => apiFetch(`/api/jobs/${id}`));
       if (!data?.rows) throw new Error('We could not read that file just now. Please try again.');
       setRows(data.rows);
+      setWarning(data.extractionWarning || '');
+      setKept(new Set());
       setReferenceEntries(data.referenceEntries || []);
       setDetectedScheduleType(data.detectedScheduleType || '');
       setAdditionalNotes(data.additionalNotes || '');
@@ -76,7 +81,7 @@ export default function CreateSchedulePage() {
 
   const validCount = rows.filter((r) => validateRowClientSide(r).length === 0).length;
   const hasAnythingToImport = validCount > 0 || referenceEntries.length > 0;
-  const teachers = teacherProblems(referenceEntries);
+  const teachers = teacherProblems(referenceEntries, kept);
   const nameProblems = referenceEntries.map((e) => entryProblems(e, teachers));
   const issues = [
     ...rows.flatMap((r, i) => [
@@ -128,7 +133,7 @@ export default function CreateSchedulePage() {
 
   return (
     <AppShell topBarContent={<h1 className="text-sm font-semibold">New schedule</h1>}>
-      <div className="mx-auto w-full max-w-4xl">
+      <div className={`mx-auto w-full ${mode === 'document' && fileStep === 'preview' ? 'max-w-6xl' : 'max-w-4xl'}`}>
         <style>{`
           @keyframes marshalReviewPulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(227,72,72,0.7); } 50% { box-shadow: 0 0 0 2px rgba(227,72,72,0.2); } }
           .marshal-review-highlight { animation: marshalReviewPulse 0.5s ease-in-out 2; }
@@ -152,6 +157,9 @@ export default function CreateSchedulePage() {
         </div>
         {mode === 'document' && fileStep === 'select' && (
           <Panel>
+            <p className="mb-3 rounded-lg border border-amber/50 bg-amber/10 px-3 py-2 text-sm text-chalk">
+              Have the college timetable as a PDF? Upload that PDF itself. Its table is read exactly. Converting it with another AI first can move classes to the wrong period.
+            </p>
             <ScheduleTypeGuide />
             <p className="mb-3 text-xs text-mist">
               Upload a PDF, text, Markdown or CSV file and MARSHAL will read it for you. Write UNDEFINED for anything you don&apos;t know.
@@ -177,6 +185,7 @@ export default function CreateSchedulePage() {
                 {[orgContext.orgName, orgContext.department, orgContext.academicTerm, orgContext.location].filter(Boolean).join(' · ')}
               </div>
             )}
+            {warning && <p role="alert" className="mb-3 rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-chalk">{warning}</p>}
             {(errorCount > 0 || warningCount > 0) && (
               <button onClick={reviewNext} className="mb-3 flex w-full items-center justify-between rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-sm hover:bg-warning/20">
                 <span>
@@ -213,7 +222,9 @@ export default function CreateSchedulePage() {
             )}
             <TeacherFixes problems={teachers} onShow={(i) => show(`ref-${i}`)}
               onRemoveTitles={() => setReferenceEntries(removeTitles)}
-              onRename={(key, full) => setReferenceEntries((prev) => renameTeacher(prev, key, full))} />
+              onRename={(key, full) => setReferenceEntries((prev) => renameTeacher(prev, key, full))}
+              onKeep={(key) => setKept((prev) => new Set(prev).add(key))} />
+            <TimetableCheck entries={referenceEntries} onShow={(i) => show(`ref-${i}`)} />
             {referenceEntries.length > 0 && (
               <>
                 <h2 className="text-sm font-medium mb-1">Reference entries ({referenceEntries.length} found)</h2>

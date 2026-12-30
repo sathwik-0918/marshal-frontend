@@ -305,8 +305,18 @@ export default function CubeLoader({
       });
     }
 
+    // Small cubes and modest devices draw 30 times a second: it looks the same and costs half.
+    const modest = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2;
+
     function frame(now) {
       raf = requestAnimationFrame(frame);
+      if (calmQuery?.matches) { // "reduce motion": the cube holds still and only fades gently
+        cv.style.opacity = String(0.65 + 0.35 * Math.abs(Math.sin(now / 900)));
+        last = now;
+        return;
+      }
+      cv.style.opacity = "";
+      if ((modest || px < 100) && now - last < 1000 / 31) return;
       const dt = clamp((now - last) / 1000, 0, 0.05); // no jumps after a hidden tab
       last = now;
       if (!seen) return; // scrolled out of view: save battery

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Busy } from '../ui/Busy';
 import Panel from '../primitives/Panel';
 import Button from '../primitives/Button';
 import { useApi } from '../../hooks/useApi';
@@ -94,7 +95,7 @@ export default function GenerateStructuredPanel({ form, onCreated, typeId }) {
       />
       {error && <p className="text-sm text-critical mb-3">{error}</p>}
       <Button variant="primary" onClick={() => run({ requirementText: text })} disabled={!text.trim() || loading}>
-        {loading ? 'Solving…' : 'Generate'}
+        <Busy on={Boolean(loading)} label="Solving">Generate</Busy>
       </Button>
 
       {result && !result.feasible && (
@@ -151,7 +152,7 @@ export default function GenerateStructuredPanel({ form, onCreated, typeId }) {
 
       {result?.feasible && (
         <Button variant="primary" className="mt-4" onClick={handleCreate} disabled={creating}>
-          {creating ? 'Creating…' : 'Create schedule'}
+          <Busy on={Boolean(creating)} label="Creating">Create schedule</Busy>
         </Button>
       )}
     </div>

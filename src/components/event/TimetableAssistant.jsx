@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { BlockCube, InlineCube } from '../ui/Busy';
 import { ArrowRight, Check, Send, Sparkles, Trash2, Undo2, X, Search, CalendarClock, Repeat } from 'lucide-react';
 import Button from '../primitives/Button';
 import { useApi } from '../../hooks/useApi';
@@ -232,7 +233,7 @@ export default function TimetableAssistant({ scheduleId, entries = [], onClose, 
       </header>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-4" aria-live="polite">
-        {loading && <p className="text-xs text-mist">Loading your chat…</p>}
+        {loading && <BlockCube label="Opening your chat" />}
         {!loading && !data.turns.length && !pending && (
           <div className="space-y-3">
             <p className="text-sm text-chalk">{ready ? 'Tell me in your own words. You will see every change before it is saved.' : 'First choose below: just asking, a change for one day, or a change for every week.'}</p>
@@ -249,7 +250,7 @@ export default function TimetableAssistant({ scheduleId, entries = [], onClose, 
         {pending && (
           <div className="space-y-2">
             <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-sm bg-amber px-3.5 py-2 text-sm text-ink">{pending}</p>
-            <p className="animate-pulse text-xs text-mist">Checking the timetable…</p>
+            <InlineCube label="Checking the timetable" />
           </div>
         )}
         <div ref={bottom} />

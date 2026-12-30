@@ -17,7 +17,7 @@ function Waking({ since }) {
       <p className="flex items-center justify-between gap-2 text-xs font-medium text-chalk md:text-sm">
         <span>Waking the assistant</span><span className="tabular-nums text-amber">{clock(elapsed)}</span>
       </p>
-      <ProgressBar elapsed={elapsed} expected={expected} label="Waking the assistant" />
+      <ProgressBar elapsed={elapsed} expected={expected} label="Waking the assistant" height="clamp(48px, 7vmin, 80px)" />
       <p className="hidden text-xs text-mist md:block">{left(elapsed, expected)}. It was asleep and your visit is starting it. Feel free to look around.</p>
     </div>
   )

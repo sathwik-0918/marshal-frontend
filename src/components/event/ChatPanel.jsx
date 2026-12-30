@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { InlineCube } from '../ui/Busy';
 import { X, Send } from 'lucide-react';
 import Button from '../primitives/Button';
 import { useApi } from '../../hooks/useApi';
@@ -55,7 +56,7 @@ export default function ChatPanel({ scheduleId, onClose }) {
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {messages.map((msg, i) => <ChatMessage key={i} message={msg} />)}
-        {sending && <p className="text-xs text-mist">MARSHAL is thinking...</p>}
+        {sending && <InlineCube label="MARSHAL is thinking" />}
         <div ref={bottomRef} />
       </div>
 

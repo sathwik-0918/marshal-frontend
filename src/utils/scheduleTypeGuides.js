@@ -26,7 +26,7 @@ How to read the timetable:
 2. Do NOT write entries for lunch or breaks. They are just the time between entries.
 3. Write every other cell, including Remedial, NPTEL, VAP, Sports / Library / Mentoring and Mini Project.
 4. An assignment or tutorial period is its own entry, titled "<subject> - Assignment/Tutorial", with the same teacher.
-5. Faculty: take the names from the subject and faculty table below the grid. Include every teacher listed for that subject (main teacher first, then assistants), e.g. "faculty: Mr. B. Kishore Kumar, Mrs. A. Mounika". Spell each name the same way every time and keep initials, so two teachers with the same first name stay separate. If a cell has no teacher, leave faculty out.
+5. Faculty: take the names from the subject and faculty table below the grid. Include every teacher listed for that subject (main teacher first, then assistants), e.g. "faculty: B. Kishore Kumar, A. Mounika". Never write Mr., Mrs., Ms. or Dr. Write each teacher's full name (never only a surname that another teacher shares), spell it the same way every time and keep initials, so two teachers with the same first name stay separate. If a cell has no teacher, leave faculty out.
 6. Times are 24-hour, so 1:50 in the afternoon is 13:50. Use the period timings printed at the top of the timetable.
 7. The room in the heading (e.g. "Room No AV:404") is the venue for every class that does not name its own lab.
 8. Before finishing, check each day: the entries must cover every filled period exactly once, with no overlaps.`;

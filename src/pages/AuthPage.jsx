@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Busy } from '../components/ui/Busy'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, MailCheck, User } from 'lucide-react';
 import AuthLayout from '../components/ui/AuthLayout';
@@ -41,7 +42,7 @@ function Field({ icon: Icon, label, right, ...input }) {
 // Length matters far more than symbols, so the bar rewards longer passwords.
 function Strength({ value, min }) {
   const length = [...value].length;
-  const score = length < min ? 1 : length < 14 ? 2 : length < 18 ? 3 : 4;
+  const score = length < min ? 1 : length < min + 3 ? 2 : length < min + 8 ? 3 : 4;
   const words = ['', `At least ${min} characters`, 'Good', 'Strong', 'Very strong'];
   const colour = ['', 'bg-critical', 'bg-amber', 'bg-success', 'bg-success'][score];
   if (!value) return <p className="text-[11px] text-mist">Tip: three or four unrelated words are easy to remember and hard to guess.</p>;
@@ -65,7 +66,7 @@ export default function AuthPage({ start }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(GOOGLE_PROBLEMS[params.get('error')] || '');
   const [note, setNote] = useState('');
-  const [ways, setWays] = useState({ google: false, email: true, minPassword: 10 });
+  const [ways, setWays] = useState({ google: false, email: true, minPassword: 15 });
   const [wait, setWait] = useState(0);
   const codeBox = useRef(null);
   const from = location.state?.from || '/app';
@@ -168,7 +169,7 @@ export default function AuthPage({ start }) {
               {error && <p role="alert" className="rounded-lg border border-critical/50 bg-critical/10 px-3 py-2 text-sm text-chalk">{error}</p>}
               {note && !error && <p role="status" className="text-xs text-mist">{note}</p>}
               <button type="submit" disabled={busy || (mode === 'verify' && form.code.length !== 6)} className="btn-glow flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-amber text-sm font-semibold text-ink transition active:scale-[0.98] disabled:opacity-60">
-                {busy ? 'One moment…' : <>{action} <ArrowRight size={16} /></>}
+                <Busy on={busy} label="One moment">{action} <ArrowRight size={16} /></Busy>
               </button>
             </form>
           )}

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { BlockCube } from './Busy'
 import { ArrowRight, CalendarDays, MapPin, Plus } from 'lucide-react'
 import StatusBadge from '../primitives/StatusBadge'
 import { spot } from '../../utils/spot'
@@ -34,7 +35,7 @@ const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols
 
 export default function ScheduleList({ status, list, retry, empty = 'No timetables yet. Your first one takes a few minutes.' }) {
   if (status === 'loading') {
-    return <div className={grid} aria-label="Loading your schedules">{[0, 1, 2].map((i) => <div key={i} className="h-40 animate-pulse rounded-lg border border-border bg-panel" />)}</div>
+    return <BlockCube label="Loading your schedules" className="py-16" />
   }
   if (status === 'error') {
     return (

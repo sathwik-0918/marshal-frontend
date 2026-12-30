@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Busy } from '../ui/Busy';
 import { KeyRound, LogOut, MonitorSmartphone, Pencil } from 'lucide-react';
 import Sheet from '../ui/Sheet';
 import { request } from '../../lib/request';
@@ -32,7 +33,7 @@ export default function AccountSheet({ onClose }) {
       setForm((f) => ({ ...f, current: '', password: '' }));
     }, 'Password changed. Other devices have been signed out.');
   };
-  const save = <button type="submit" disabled={busy} className="min-h-11 w-full rounded-lg bg-amber text-sm font-semibold text-ink disabled:opacity-60">{busy ? 'Saving…' : 'Save'}</button>;
+  const save = <button type="submit" disabled={busy} className="min-h-11 w-full rounded-lg bg-amber text-sm font-semibold text-ink disabled:opacity-60"><Busy on={Boolean(busy)} label="Saving">Save</Busy></button>;
 
   return (
     <Sheet title="Your account" onClose={onClose}>

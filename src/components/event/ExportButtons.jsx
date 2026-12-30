@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Busy } from '../ui/Busy';
 import { Download, Printer } from 'lucide-react';
 import Button from '../primitives/Button';
 
@@ -42,7 +43,7 @@ export default function ExportButtons({ scheduleId, accessCode, name, stacked })
 
   return (
     <div className={stacked ? 'grid gap-2' : 'flex flex-wrap items-center justify-end gap-2'}>
-      <Button variant={stacked ? 'secondary' : 'ghost'} size="sm" disabled={Boolean(busy)} onClick={excel}><Download size={14} /> {busy === 'excel' ? 'Preparing…' : 'Excel'}</Button>
+      <Button variant={stacked ? 'secondary' : 'ghost'} size="sm" disabled={Boolean(busy)} onClick={excel}><Download size={14} /> <Busy on={busy === 'excel'} label="Preparing">Excel</Busy></Button>
       <Button variant={stacked ? 'secondary' : 'ghost'} size="sm" disabled={Boolean(busy)} onClick={() => print('sections')}><Printer size={14} /> Class PDF</Button>
       <Button variant={stacked ? 'secondary' : 'ghost'} size="sm" disabled={Boolean(busy)} onClick={() => print('teachers')}><Printer size={14} /> Teacher PDF</Button>
       {error && <p role="alert" className="w-full text-right text-xs text-critical">{error}</p>}

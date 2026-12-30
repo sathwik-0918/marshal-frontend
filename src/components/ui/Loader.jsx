@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react'
+import { RotateCw } from 'lucide-react'
+import CubeLoader from './CubeLoader'
 
-// Never an endless spinner: after a while it says so and offers a way out.
-export default function Loader({ text = 'Loading…' }) {
+// Never an endless wait: after a while a reload button appears under the cube.
+export default function Loader({ text = 'Loading' }) {
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), 12000)
     return () => clearTimeout(timer)
   }, [])
   return (
-    <div role="status" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-ink px-6 text-center text-sm text-mist">
-      <div className="grid grid-cols-2 gap-1.5">
-        {[0, 1, 3, 2].map((i) => <span key={i} className="h-4 w-4 animate-pulse rounded-[4px] bg-amber" style={{ animationDelay: `${i * 180}ms` }} />)}
-      </div>
-      <p>{slow ? 'This is taking longer than usual.' : text}</p>
-      {slow && <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-lg border border-border px-5 text-chalk hover:border-amber">Reload</button>}
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-8 bg-ink px-6">
+      <CubeLoader size="clamp(96px, 20vmin, 220px)" theme="dark" label={text} />
+      {slow && (
+        <button type="button" onClick={() => window.location.reload()} title="Taking longer than usual. Reload" aria-label="This is taking longer than usual. Reload the page"
+          className="rise flex h-12 w-12 items-center justify-center rounded-full border border-border text-chalk transition hover:rotate-45 hover:border-amber">
+          <RotateCw size={20} />
+        </button>
+      )}
     </div>
   )
 }

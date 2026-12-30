@@ -14,7 +14,7 @@ function Card({ task }) {
       <p className="flex items-center justify-between gap-3 text-xs font-semibold text-chalk md:text-sm">
         <span className="truncate md:hidden">{waking ? 'Waking the assistant' : task.title}</span><span className="hidden md:inline">{task.title}</span><span className="tabular-nums text-amber">{clock(elapsed)}</span>
       </p>
-      <ProgressBar elapsed={elapsed} expected={expected} done={task.done} total={task.total} label={task.title} />
+      <ProgressBar elapsed={elapsed} expected={expected} done={task.done} total={task.total} label={task.title} height="clamp(48px, 7vmin, 80px)" />
       <p className="text-[10px] text-mist md:hidden">Keep this tab open.</p>
       <p className="hidden text-xs text-mist md:block">
         {waking

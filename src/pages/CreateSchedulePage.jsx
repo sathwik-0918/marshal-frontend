@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import TeacherFixes from '../components/event/TeacherFixes';
+import { cleanTimetable, entryProblems, removeTitles, renameTeacher, teacherProblems, withFaculty } from '../utils/teacherNames';
+import { Busy } from '../components/ui/Busy';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FileUp, Sparkles, CloudUpload } from 'lucide-react';
 import AppShell from '../layouts/AppShell';
@@ -73,39 +76,44 @@ export default function CreateSchedulePage() {
 
   const validCount = rows.filter((r) => validateRowClientSide(r).length === 0).length;
   const hasAnythingToImport = validCount > 0 || referenceEntries.length > 0;
+  const teachers = teacherProblems(referenceEntries);
+  const nameProblems = referenceEntries.map((e) => entryProblems(e, teachers));
   const issues = [
     ...rows.flatMap((r, i) => [
       ...validateRowClientSide(r).map((msg) => ({ id: `row-${i}`, severity: 'error', msg })),
       ...(r.warnings || []).map((msg) => ({ id: `row-${i}`, severity: 'warning', msg })),
     ]),
     ...referenceEntries.flatMap((e, i) => [
-      ...(e.errors || []).map((msg) => ({ id: `ref-${i}`, severity: 'error', msg })),
+      ...[...(e.errors || []), ...nameProblems[i]].map((msg) => ({ id: `ref-${i}`, severity: 'error', msg })),
       ...(e.warnings || []).map((msg) => ({ id: `ref-${i}`, severity: 'warning', msg })),
     ]),
   ];
   const errorCount = issues.filter((i) => i.severity === 'error').length;
   const warningCount = issues.filter((i) => i.severity === 'warning').length;
 
+  function show(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('marshal-review-highlight');
+    setTimeout(() => el.classList.remove('marshal-review-highlight'), 1600);
+  }
+
   function reviewNext() {
     if (issues.length === 0) return;
-    const target = issues[reviewCursor % issues.length];
-    const el = document.getElementById(target.id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('marshal-review-highlight');
-      setTimeout(() => el.classList.remove('marshal-review-highlight'), 1600);
-    }
+    show(issues[reviewCursor % issues.length].id);
     setReviewCursor((c) => c + 1);
   }
 
   async function handleFileConfirm() {
     setError(null);
     if (!form.name.trim()) { setError('Give this schedule a name before creating it.'); return; }
+    if (teachers.count) { setError('Fix the teacher names first.'); return; }
     setSubmitting(true);
     try {
       const created = await apiFetch('/api/schedules/from-file/confirm', {
         method: 'POST',
-        body: JSON.stringify({ ...form, rows, referenceEntries, additionalNotes, detectedScheduleType, orgContext }),
+        body: JSON.stringify({ ...form, rows, referenceEntries: cleanTimetable(referenceEntries), additionalNotes, detectedScheduleType, orgContext }),
       });
       navigate(`/events/${created.schedule._id}`);
     } catch (err) {
@@ -158,7 +166,7 @@ export default function CreateSchedulePage() {
               <input type="file" accept=".pdf,.txt,.md,.csv" onChange={(e) => setFile(e.target.files[0] || null)} className="sr-only" />
             </label>
             {error && <p role="alert" className="mb-3 text-sm text-critical">{error}</p>}
-            <Button variant="primary" onClick={handlePreview} disabled={!file || previewLoading}>{previewLoading ? 'Reading…' : 'Preview'}</Button>
+            <Button variant="primary" onClick={handlePreview} disabled={!file || previewLoading}><Busy on={Boolean(previewLoading)} label="Reading">Preview</Busy></Button>
           </Panel>
         )}
         {mode === 'document' && fileStep === 'preview' && (
@@ -203,12 +211,16 @@ export default function CreateSchedulePage() {
                 </div>
               </>
             )}
+            <TeacherFixes problems={teachers} onShow={(i) => show(`ref-${i}`)}
+              onRemoveTitles={() => setReferenceEntries(removeTitles)}
+              onRename={(key, full) => setReferenceEntries((prev) => renameTeacher(prev, key, full))} />
             {referenceEntries.length > 0 && (
               <>
                 <h2 className="text-sm font-medium mb-1">Reference entries ({referenceEntries.length} found)</h2>
-                <div className="space-y-2 mb-4 max-h-[30vh] overflow-y-auto">
+                <div className="space-y-2 mb-4 max-h-[50vh] overflow-y-auto">
                   {referenceEntries.map((entry, i) => (
-                    <ReferenceEntryRow key={i} id={`ref-${i}`} entry={entry} onRemove={() => setReferenceEntries((prev) => prev.filter((_, idx) => idx !== i))} />
+                    <ReferenceEntryRow key={i} id={`ref-${i}`} entry={entry} problems={nameProblems[i]}
+                      onTeachers={(value) => setReferenceEntries((prev) => prev.map((e, idx) => (idx === i ? withFaculty(e, value) : e)))} onRemove={() => setReferenceEntries((prev) => prev.filter((_, idx) => idx !== i))} />
                   ))}
                 </div>
               </>
@@ -221,7 +233,7 @@ export default function CreateSchedulePage() {
             )}
             {error && <p className="text-sm text-critical mb-3">{error}</p>}
             <div className="flex gap-2">
-              <Button variant="primary" onClick={handleFileConfirm} disabled={submitting || !hasAnythingToImport}>{submitting ? 'Creating…' : 'Create schedule'}</Button>
+              <Button variant="primary" onClick={handleFileConfirm} disabled={submitting || !hasAnythingToImport || teachers.count > 0}><Busy on={Boolean(submitting)} label="Creating">Create schedule</Busy></Button>
               <Button variant="secondary" onClick={() => setFileStep('select')} disabled={submitting}>Back</Button>
             </div>
           </Panel>

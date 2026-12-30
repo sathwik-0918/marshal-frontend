@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, Fragment } from 'react';
+import { samePeople } from '../../utils/teacherNames';
 import ClassPopup from './ClassPopup';
 import SubjectTable from './SubjectTable';
 import { splitTeachers, subjectRows } from '../../utils/subjects';
@@ -36,7 +37,7 @@ function joinPeriods(items) {
   const joined = [];
   const periods = items.filter((e) => !BREAK_TITLE.test(e.title) || e.meta?.faculty);
   [...periods].sort((a, b) => a._start - b._start).forEach((e) => {
-    const key = [e.weekday, e.title, e.venue, e.meta?.faculty, e.meta?.section].map((v) => String(v || '').trim().toLowerCase()).join('|');
+    const key = [e.weekday, e.title, e.venue, samePeople(e.meta?.faculty), e.meta?.section].map((v) => String(v || '').trim().toLowerCase()).join('|');
     const before = open.get(key);
     if (before && e._start === before._end) { before._end = e._end; return; }
     const copy = { ...e };

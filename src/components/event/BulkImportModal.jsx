@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Busy } from '../ui/Busy';
 import { X } from 'lucide-react';
 import Panel from '../primitives/Panel';
 import Button from '../primitives/Button';
@@ -71,7 +72,7 @@ export default function BulkImportModal({ scheduleId, onClose, onImported }) {
             <input type="file" accept=".csv" onChange={(e) => setFile(e.target.files[0])} className="text-sm mb-3" />
             {error && <p className="text-sm text-critical mb-3">{error}</p>}
             <Button variant="primary" onClick={handlePreview} disabled={!file || loading}>
-              {loading ? 'Reading file...' : 'Preview'}
+              <Busy on={Boolean(loading)} label="Reading file">Preview</Busy>
             </Button>
           </>
         )}
@@ -95,7 +96,7 @@ export default function BulkImportModal({ scheduleId, onClose, onImported }) {
             {error && <p className="text-sm text-critical mb-3">{error}</p>}
             <div className="flex gap-2">
               <Button variant="primary" onClick={handleConfirm} disabled={loading || validCount === 0}>
-                {loading ? 'Importing...' : `Import ${validCount} activit${validCount === 1 ? 'y' : 'ies'}`}
+                <Busy on={Boolean(loading)} label="Importing">{`Import ${validCount} activit${validCount === 1 ? 'y' : 'ies'}`}</Busy>
               </Button>
               <Button variant="secondary" onClick={() => setStep('select')} disabled={loading}>Start over</Button>
             </div>

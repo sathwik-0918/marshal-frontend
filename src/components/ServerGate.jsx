@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BlockCube } from './ui/Busy'
 import { useLocation } from 'react-router-dom'
 import { clock, estimate, left, record } from '../lib/timings'
 import useElapsed from '../hooks/useElapsed'
@@ -23,13 +24,13 @@ async function ping() {
 function Starting({ since, onSkip }) {
   const elapsed = useElapsed(since)
   const expected = estimate('server', 60000)
-  if (elapsed < 2000) return <div className="min-h-dvh bg-ink" />
+  if (elapsed < 2000) return <div className="flex min-h-dvh items-center justify-center bg-ink"><BlockCube label="Opening MARSHAL" /></div>
   return (
     <div className="flex min-h-dvh items-center justify-center bg-ink px-6 pb-32 text-center">
       <div role="status" className="w-full max-w-md space-y-4">
         <h1 className="text-xl font-semibold text-chalk sm:text-2xl">Opening MARSHAL</h1>
         <p className="text-3xl tabular-nums text-amber">{clock(elapsed)}</p>
-        <ProgressBar elapsed={elapsed} expected={expected} label="Opening MARSHAL" />
+        <ProgressBar elapsed={elapsed} expected={expected} label="Opening MARSHAL" surface="var(--color-ink)" />
         <p className="text-mist">{left(elapsed, expected)}. The server rests when nobody is using it.</p>
         {elapsed > 90000 && (
           <button type="button" onClick={onSkip} className="min-h-11 rounded-lg border border-border px-4 text-sm text-chalk hover:border-amber">

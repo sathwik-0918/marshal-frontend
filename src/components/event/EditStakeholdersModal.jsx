@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { Busy } from '../ui/Busy';
 import Panel from '../primitives/Panel';
 import Button from '../primitives/Button';
 import MemberPicker from './MemberPicker';
@@ -35,7 +36,7 @@ export default function EditStakeholdersModal({ scheduleId, activity, onClose, o
         <h2 className="text-lg font-semibold mb-1">{activity.title}</h2>
         <p className="text-xs text-mist mb-4">Manage participants</p>
         <MemberPicker scheduleId={scheduleId} selectedIds={selectedIds} onChange={setSelectedIds} />
-        <Button variant="primary" className="mt-4" onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</Button>
+        <Button variant="primary" className="mt-4" onClick={handleSave} disabled={saving}><Busy on={Boolean(saving)} label="Saving">Save</Busy></Button>
       </Panel>
     </div>
   );

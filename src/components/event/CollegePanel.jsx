@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BlockCube } from '../ui/Busy';
 import { Check, Copy, X } from 'lucide-react';
 import Button from '../primitives/Button';
 import { useApi } from '../../hooks/useApi';
@@ -59,7 +60,7 @@ export default function CollegePanel({ scheduleId, onClose, onChanged }) {
         <button type="button" onClick={onClose} aria-label="Close" className="p-2 text-mist hover:text-chalk"><X size={18} /></button>
       </header>
       <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
-        {!data && !error && <p className="animate-pulse text-xs text-mist">Loading…</p>}
+        {!data && !error && <BlockCube label="Opening settings" />}
         {error && <p role="alert" className="text-sm text-critical">{error}</p>}
         {note && <p className="text-sm text-success">{note}</p>}
         {data && (

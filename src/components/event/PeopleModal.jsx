@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { InlineCube } from '../ui/Busy';
 import { X } from 'lucide-react';
 import Panel from '../primitives/Panel';
 import Button from '../primitives/Button';
@@ -81,7 +82,7 @@ export default function PeopleModal({ scheduleId, viewerRole, onClose }) {
         )}
         {error && <p className="text-sm text-critical mb-3">{error}</p>}
 
-        <h3 className="text-xs text-mist mb-2">{loading ? 'Loading members...' : `Registered (${members.length})`}</h3>
+        <h3 className="text-xs text-mist mb-2">{loading ? <InlineCube label="Loading members" /> : `Registered (${members.length})`}</h3>
         <ul className="space-y-1 mb-4">
           {members.map((m) => (
             <li key={m.userId._id} className="flex items-center justify-between text-sm py-1 gap-2">

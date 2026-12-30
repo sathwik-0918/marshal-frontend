@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Busy } from '../ui/Busy';
 import { X } from 'lucide-react';
 import Panel from '../primitives/Panel';
 import Button from '../primitives/Button';
@@ -35,7 +36,7 @@ export default function EditDependenciesModal({ scheduleId, activity, onClose, o
         <p className="text-xs text-mist mb-4">Must not start before these finish</p>
         <ActivityPicker scheduleId={scheduleId} excludeId={activity._id} selectedIds={selectedIds} onChange={setSelectedIds} />
         {error && <p className="mt-2 text-sm text-critical">{error}</p>}
-        <Button variant="primary" className="mt-4" onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</Button>
+        <Button variant="primary" className="mt-4" onClick={handleSave} disabled={saving}><Busy on={Boolean(saving)} label="Saving">Save</Busy></Button>
       </Panel>
     </div>
   );

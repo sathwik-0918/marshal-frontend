@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Busy } from '../ui/Busy';
 import { X } from 'lucide-react';
 import Panel from '../primitives/Panel';
 import Button from '../primitives/Button';
@@ -104,7 +105,7 @@ export default function CreateActivityModal({ scheduleId, onClose, onCreated }) 
           </div>
           {error && <p className="text-sm text-critical">{error}</p>}
           <div className="flex gap-2 pt-1">
-            <Button type="submit" variant="primary" disabled={submitting}>{submitting ? 'Adding…' : 'Add activity'}</Button>
+            <Button type="submit" variant="primary" disabled={submitting}><Busy on={Boolean(submitting)} label="Adding">Add activity</Busy></Button>
             <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           </div>
         </form>

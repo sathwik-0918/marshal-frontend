@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Busy } from '../ui/Busy';
 import { Maximize2 } from 'lucide-react';
 import Panel from '../primitives/Panel';
 import Button from '../primitives/Button';
@@ -119,7 +120,7 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
 
       <PreviewAssistant key={selected} entries={activeEntries} context={reading?.context} shareWith={shareWith} focus={focus} onCloseFocus={() => setFocus(null)}
         onChange={(list) => setRefined({ reference_entries: list })} />
-      <Button variant="primary" className="mt-4" onClick={handleUseOption} disabled={creating}>{creating ? 'Creating\u2026' : 'Use this timetable'}</Button>
+      <Button variant="primary" className="mt-4" onClick={handleUseOption} disabled={creating}><Busy on={Boolean(creating)} label="Creating">Use this timetable</Busy></Button>
     </div>
   );
 
@@ -147,7 +148,7 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
         </details>
       )}
       {error && <p className="text-sm text-critical mb-3">{error}</p>}
-      <Button variant="primary" onClick={handleGenerate} disabled={!text.trim() || loading}>{loading ? 'Reading and solving\u2026 (six sections can take a few minutes)' : 'Generate options'}</Button>
+      <Button variant="primary" onClick={handleGenerate} disabled={!text.trim() || loading}><Busy on={Boolean(loading)} label="Reading and solving">Generate options</Busy></Button>
       {reading && <GenerationSummary data={reading} />}
 
       {options && !fullscreen && <div className="mt-5">{previewBody}</div>}

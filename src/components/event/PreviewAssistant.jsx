@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { InlineCube } from '../ui/Busy';
 import { ArrowRight, Check, Info, Send, Sparkles, Undo2, X } from 'lucide-react';
 import Button from '../primitives/Button';
 import { useApi } from '../../hooks/useApi';
@@ -43,7 +44,7 @@ export default function PreviewAssistant({ entries, context = [], shareWith, foc
 
   useEffect(() => {
     let alive = true;
-    setWhy(focus == null ? null : { message: 'Looking at this classâ€¦' });
+    setWhy(focus == null ? null : { message: <InlineCube label="Looking at this class" /> });
     if (focus != null) {
       apiFetch(`${API}/why`, { method: 'POST', body: JSON.stringify({ entries: [...entries, ...context], id: focus }) })
         .then((d) => alive && setWhy(d))
@@ -83,7 +84,7 @@ export default function PreviewAssistant({ entries, context = [], shareWith, foc
         </div>
       )}
       {asked && <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-sm bg-amber px-3.5 py-2 text-sm text-ink">{asked}</p>}
-      {busy && <p className="animate-pulse text-xs text-mist">Checking the timetableâ€¦</p>}
+      {busy && <InlineCube label="Checking the timetable" />}
 
       {reply && (
         <div className="space-y-2" aria-live="polite">
@@ -102,7 +103,7 @@ export default function PreviewAssistant({ entries, context = [], shareWith, foc
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">
                 {chosen.items.map((item, i) => (
                   <div key={i} className="rounded-md border border-border border-l-4 border-l-amber bg-panel-raised px-3 py-2">
-                    <p className="break-words text-sm font-medium text-chalk">{item.title}{item.section ? ` Â· ${item.section}` : ''}</p>
+                    <p className="break-words text-sm font-medium text-chalk">{item.title}{item.section ? ` · ${item.section}` : ''}</p>
                     <p className="flex flex-wrap items-center gap-1.5 text-xs text-mist">
                       {item.from || 'New class'} <ArrowRight size={12} /> <span className="text-chalk">{item.to || 'Removed'}</span>
                     </p>
@@ -128,11 +129,11 @@ export default function PreviewAssistant({ entries, context = [], shareWith, foc
         <div role="dialog" aria-label="About this class" className="fixed inset-x-0 bottom-0 z-[60] max-h-[70vh] overflow-y-auto rounded-t-2xl border border-amber/50 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-96 sm:rounded-2xl">
           <div className="mb-2 flex items-start gap-2">
             <Info size={17} className="mt-0.5 shrink-0 text-amber" />
-            <p className="mr-auto text-sm font-semibold text-chalk">{why.message}</p>
+            <div className="mr-auto text-sm font-semibold text-chalk">{why.message}</div>
             <button type="button" onClick={onCloseFocus} aria-label="Close" className="p-1 text-mist hover:text-chalk"><X size={16} /></button>
           </div>
           <ul className="space-y-1.5">
-            {why.lines?.map((l, i) => <li key={i} className="flex gap-2 text-xs text-mist"><span className="text-amber">â€¢</span>{l}</li>)}
+            {why.lines?.map((l, i) => <li key={i} className="flex gap-2 text-xs text-mist"><span className="text-amber">•</span>{l}</li>)}
           </ul>
         </div>
       )}

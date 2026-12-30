@@ -7,7 +7,9 @@ const SMALL = new Set(['and', 'of', 'to', 'the', 'for', 'in', 'lab']);
 
 const toMin = (t) => { const [h, m] = String(t || '').split(':').map(Number); return h * 60 + m; };
 const clock = (t) => String(t || '').padStart(5, '0');
-const people = (text) => String(text || '').split(/[,/&]/).map((s) => s.trim()).filter(Boolean);
+export const people = (text) => String(text || '')
+  .replace(/\((?:[^)]*\b(?:asst|assistant|co-?faculty|in-?charge|coordinator)\b[^)]*)\)/gi, '')
+  .split(/[,;/&+]|\band\b/i).map((s) => s.trim()).filter(Boolean);
 const wordsOf = (text) => String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 export const weekdayOf = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
 const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };

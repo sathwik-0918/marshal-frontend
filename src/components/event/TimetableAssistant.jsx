@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Send, Sparkles, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowRight, Check, Send, Sparkles, Trash2, Undo2, X, Search, CalendarClock, Repeat } from 'lucide-react';
 import Button from '../primitives/Button';
 import { useApi } from '../../hooks/useApi';
 
@@ -143,6 +143,13 @@ function Turn({ turn, entries, version, busy, onOption, onApply }) {
   );
 }
 
+// The user says what kind of request it is before typing, so nothing is guessed.
+const MODES = [
+  { id: 'ask', icon: Search, label: 'Just ask', hint: 'Read only. Nothing changes.', sample: 'e.g. who is free on Tuesday after lunch?' },
+  { id: 'day', icon: CalendarClock, label: 'One day', hint: 'Temporary. The weekly timetable stays.', sample: "e.g. Anitha can't come" },
+  { id: 'week', icon: Repeat, label: 'Every week', hint: 'Permanent. Changes the timetable.', sample: "e.g. Anitha can't come on Tuesdays" },
+];
+
 export default function TimetableAssistant({ scheduleId, entries = [], onClose, onChanged }) {
   const apiFetch = useApi();
   const url = `/api/schedules/${scheduleId}/assistant`;
@@ -153,6 +160,12 @@ export default function TimetableAssistant({ scheduleId, entries = [], onClose, 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const bottom = useRef(null);
+  const today = new Date().toLocaleDateString('en-CA');
+  const [mode, setMode] = useState('');
+  const [date, setDate] = useState(today);
+  const [until, setUntil] = useState('');
+  const chosen = MODES.find((m) => m.id === mode);
+  const ready = Boolean(mode) && (mode !== 'day' || Boolean(date));
 
   const load = async () => setData(await apiFetch(url));
 
@@ -182,7 +195,8 @@ export default function TimetableAssistant({ scheduleId, entries = [], onClose, 
 
   const send = (body, shown) => run(async () => {
     setPending(shown);
-    await apiFetch(url, { method: 'POST', body: JSON.stringify({ ...body, today: new Date().toLocaleDateString('en-CA') }) });
+    const when = mode === 'day' ? { date, until } : {};
+    await apiFetch(url, { method: 'POST', body: JSON.stringify({ ...body, mode, ...when, today }) });
     setInput('');
     await load();
   });
@@ -201,12 +215,11 @@ export default function TimetableAssistant({ scheduleId, entries = [], onClose, 
     });
 
   const teacher = entries.map((e) => meta(e, 'faculty')).find(Boolean);
-  const suggestions = [
-    teacher && `${teacher} can't come on Tuesdays`,
-    teacher && `When is ${teacher} free?`,
-    "Move Monday's first class after lunch",
-    'No classes after 3 pm on Saturday',
-  ].filter(Boolean);
+  const suggestions = !teacher ? [] : ({
+    ask: [`When is ${teacher} free?`, 'Who is free on Tuesday?'],
+    day: [`${teacher} can't come`, 'Cancel the last class'],
+    week: [`${teacher} can't come on Tuesdays`, 'No classes after 3 pm on Saturday'],
+  }[mode] || []);
 
   return (
     <div role="dialog" aria-label="Timetable assistant" className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-border bg-panel shadow-2xl sm:max-w-lg 2xl:max-w-2xl">
@@ -222,9 +235,9 @@ export default function TimetableAssistant({ scheduleId, entries = [], onClose, 
         {loading && <p className="text-xs text-mist">Loading your chat…</p>}
         {!loading && !data.turns.length && !pending && (
           <div className="space-y-3">
-            <p className="text-sm text-chalk">Tell me what to change, in your own words. You will see every change before it is saved.</p>
+            <p className="text-sm text-chalk">{ready ? 'Tell me in your own words. You will see every change before it is saved.' : 'First choose below: just asking, a change for one day, or a change for every week.'}</p>
             <div className="flex flex-col items-start gap-2">
-              {suggestions.map((s) => <button key={s} type="button" className={chip} disabled={busy} onClick={() => send({ text: s }, s)}>{s}</button>)}
+              {suggestions.map((s) => <button key={s} type="button" className={chip} disabled={busy || !ready} onClick={() => send({ text: s }, s)}>{s}</button>)}
             </div>
           </div>
         )}
@@ -243,11 +256,31 @@ export default function TimetableAssistant({ scheduleId, entries = [], onClose, 
       </div>
 
       {error && <p role="alert" className="border-t border-critical/40 px-4 py-2 text-sm text-critical">{error}</p>}
-      <form onSubmit={(e) => { e.preventDefault(); const text = input.trim(); if (text) send({ text }, text); }} className="flex gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="space-y-2 border-t border-border px-3 pt-2">
+        <div role="radiogroup" aria-label="What do you want to do?" className="grid grid-cols-3 gap-1.5">
+          {MODES.map(({ id, icon: Icon, label }) => (
+            <button key={id} type="button" role="radio" aria-checked={mode === id} onClick={() => setMode(id)}
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition active:scale-95 ${mode === id ? 'border-amber bg-amber text-ink' : 'border-border text-chalk hover:border-amber/60'}`}>
+              <Icon size={14} />{label}
+            </button>
+          ))}
+        </div>
+        {chosen && <p className="text-[11px] text-mist">{chosen.hint}</p>}
+        {mode === 'day' && (
+          <div className="flex items-center gap-2 text-xs text-mist">
+            <input type="date" value={date} min={today} onChange={(e) => { setDate(e.target.value); setUntil(''); }} aria-label="Date of the change"
+              className="min-h-10 min-w-0 flex-1 rounded-sm border border-border bg-panel-raised px-2 text-chalk [color-scheme:dark]" />
+            to
+            <input type="date" value={until} min={date} onChange={(e) => setUntil(e.target.value)} aria-label="Last date, if more than one day"
+              className="min-h-10 min-w-0 flex-1 rounded-sm border border-border bg-panel-raised px-2 text-chalk [color-scheme:dark]" />
+          </div>
+        )}
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); const text = input.trim(); if (text && ready && !busy) send({ text }, text); }} className="flex gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <input value={input} maxLength={500} onChange={(e) => setInput(e.target.value)} aria-label="Your message"
-          placeholder="e.g. move the last class on Friday to Monday"
+          disabled={!ready} placeholder={chosen ? chosen.sample : 'Choose an option above first'}
           className="min-w-0 flex-1 rounded-full border border-border bg-panel-raised px-4 py-2.5 text-base text-chalk outline-none focus:border-amber sm:text-sm" />
-        <Button type="submit" variant="primary" disabled={busy || !input.trim()}><Send size={16} /></Button>
+        <Button type="submit" variant="primary" disabled={busy || !ready || !input.trim()}><Send size={16} /></Button>
       </form>
     </div>
   );

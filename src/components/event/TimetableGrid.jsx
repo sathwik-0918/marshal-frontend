@@ -1,4 +1,7 @@
-import { useState, useMemo, Fragment } from 'react';
+import { useState, useMemo, useCallback, Fragment } from 'react';
+import ClassPopup from './ClassPopup';
+import SubjectTable from './SubjectTable';
+import { splitTeachers, subjectRows } from '../../utils/subjects';
 import { parseMetadata, WEEKDAY_ORDER, TODAY_WEEKDAY } from '../../utils/referenceEntry';
 
 const ROW_HEIGHT = 72;
@@ -57,16 +60,6 @@ function buildLayout(entries) {
   return { rows, placed, hidden };
 }
 
-function computeNowTop(rows, nowMin) {
-  let top = HEADER_HEIGHT;
-  for (const r of rows) {
-    const h = r.type === 'break' ? BREAK_HEIGHT : ROW_HEIGHT;
-    if (nowMin >= r.start && nowMin < r.end) return top + ((nowMin - r.start) / (r.end - r.start)) * h;
-    top += h;
-  }
-  return null;
-}
-
 export default function TimetableGrid({ entries, onCellClick }) {
   const withMeta = useMemo(() => entries.map((e) => ({ ...e, meta: parseMetadata(e.metadata) })), [entries]);
   const sections = useMemo(() => [...new Set(withMeta.map((e) => e.meta.section).filter(Boolean))].sort(), [withMeta]);
@@ -83,6 +76,8 @@ export default function TimetableGrid({ entries, onCellClick }) {
     [withMeta, activeSection]
   );
   const layout = useMemo(() => buildLayout(visible), [visible]);
+  const [open, setOpen] = useState(null);
+  const close = useCallback(() => setOpen(null), []);
   const days = WEEKDAY_ORDER.filter((d) => visible.some((e) => e.weekday === d));
 
   if (!layout || days.length === 0) {
@@ -92,8 +87,12 @@ export default function TimetableGrid({ entries, onCellClick }) {
   const now = new Date();
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const todayIdx = days.indexOf(TODAY_WEEKDAY);
-  const nowTop = todayIdx !== -1 ? computeNowTop(layout.rows, nowMinutes) : null;
-  const rowTemplate = [`${HEADER_HEIGHT}px`, ...layout.rows.map((r) => (r.type === 'break' ? `${BREAK_HEIGHT}px` : `${ROW_HEIGHT}px`))].join(' ');
+  const nowRow = todayIdx === -1 ? -1 : layout.rows.findIndex((r) => r.type === 'slot' && nowMinutes >= r.start && nowMinutes < r.end);
+  const show = (it, element) => {
+    const box = element.getBoundingClientRect();
+    setOpen({ item: it, from: { x: box.left + box.width / 2, y: box.top + box.height / 2 } });
+  };
+  const rowTemplate = [`${HEADER_HEIGHT}px`, ...layout.rows.map((r) => (r.type === 'break' ? `${BREAK_HEIGHT}px` : `minmax(${ROW_HEIGHT}px, auto)`))].join(' ');
 
   return (
     <div>
@@ -121,7 +120,7 @@ export default function TimetableGrid({ entries, onCellClick }) {
       )}
 
       <div className="overflow-x-auto rounded-md border border-border">
-        <div className="relative" style={{ minWidth: TIME_COL_WIDTH + days.length * MIN_DAY_WIDTH }}>
+        <div style={{ minWidth: TIME_COL_WIDTH + days.length * MIN_DAY_WIDTH }}>
           <div className="grid" style={{ gridTemplateColumns: `${TIME_COL_WIDTH}px repeat(${days.length}, minmax(0, 1fr))`, gridTemplateRows: rowTemplate }}>
             <div style={{ gridRow: 1, gridColumn: 1 }} className="border-b border-r border-border bg-panel" />
             {days.map((day, di) => (
@@ -149,37 +148,40 @@ export default function TimetableGrid({ entries, onCellClick }) {
                 const current = day === TODAY_WEEKDAY && nowMinutes >= it._start && nowMinutes < it._end;
                 const past = day === TODAY_WEEKDAY && nowMinutes >= it._end;
                 return (
-                  <div key={it._id || `${day}-${it._start}-${it.title}`} style={{ gridRow: `${rs + 2} / ${re + 3}`, gridColumn: di + 2 }} className="p-1.5">
-                    <div
-                      onClick={onCellClick ? () => onCellClick(it) : undefined}
-                      className={`h-full overflow-hidden rounded-sm p-1.5 text-[11px] leading-tight ${onCellClick ? 'cursor-pointer hover:ring-1 hover:ring-amber/50' : ''} ${
+                  <div key={it._id || `${day}-${it._start}-${it.title}`} style={{ gridRow: `${rs + 2} / ${re + 3}`, gridColumn: di + 2 }} className="flex min-w-0 p-1">
+                    <button
+                      type="button"
+                      onClick={(e) => (onCellClick ? onCellClick(it) : show(it, e.currentTarget))}
+                      className={`flex w-full min-w-0 cursor-pointer flex-col rounded-sm p-1.5 text-left text-[11px] leading-tight transition [overflow-wrap:anywhere] hover:ring-1 hover:ring-amber/50 active:scale-95 ${
                         current ? 'marshal-current-slot bg-amber/15 border border-amber text-chalk'
                           : past ? 'bg-panel-raised/50 text-mist opacity-50' : 'bg-panel-raised text-chalk'
                       }`}
                     >
-                      <p className="font-medium truncate">{it.title}</p>
-                      {re > rs && <p className="text-[10px] text-mist">{formatMinutes(it._start)}–{formatMinutes(it._end)}</p>}
-                      {it.meta.faculty && <p className="truncate text-mist">{it.meta.faculty}</p>}
-                      {it.venue && <p className="truncate text-mist">{it.venue}</p>}
-                    </div>
+                      <span className="font-medium">{it.title}</span>
+                      {re > rs && <span className="text-[10px] text-mist">{formatMinutes(it._start)}–{formatMinutes(it._end)}</span>}
+                      {splitTeachers(it.meta.faculty).map((name) => <span key={name} className="text-mist">{name}</span>)}
+                      {it.venue && <span className="text-mist">{it.venue}</span>}
+                    </button>
                   </div>
                 );
               })
             )}
-          </div>
 
-          {nowTop !== null && (
-            <div
-              className="pointer-events-none absolute h-0.5 bg-amber shadow-[0_0_6px_1px_rgba(227,167,46,0.8)]"
-              style={{
-                top: nowTop,
-                left: `calc(${TIME_COL_WIDTH}px + ${todayIdx} * ((100% - ${TIME_COL_WIDTH}px) / ${days.length}))`,
-                width: `calc((100% - ${TIME_COL_WIDTH}px) / ${days.length})`,
-              }}
-            />
-          )}
+            {nowRow !== -1 && (
+              <div className="pointer-events-none relative" style={{ gridRow: nowRow + 2, gridColumn: todayIdx + 2 }}>
+                <div className="absolute inset-x-0 h-0.5 bg-amber shadow-[0_0_6px_1px_rgba(227,167,46,0.8)]"
+                  style={{ top: `${((nowMinutes - layout.rows[nowRow].start) / (layout.rows[nowRow].end - layout.rows[nowRow].start)) * 100}%` }} />
+              </div>
+            )}
+          </div>
         </div>
       </div>
+      {!onCellClick && <p className="mt-1.5 text-[11px] text-mist">Tap a class to see it bigger.</p>}
+      <SubjectTable rows={subjectRows(Object.values(layout.placed).flat(), layout.rows)} />
+      {open && (
+        <ClassPopup item={open.item} from={open.from} onClose={close}
+          time={`${open.item.weekday} · ${formatMinutes(open.item._start)}–${formatMinutes(open.item._end)}`} />
+      )}
     </div>
   );
 }

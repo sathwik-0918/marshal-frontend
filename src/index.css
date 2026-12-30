@@ -84,6 +84,11 @@ body {
 @keyframes halo { from { opacity: 0.6; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @keyframes sheet-side { from { transform: translateX(100%); } }
+@keyframes key-release {
+  0% { transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.3); opacity: 0.2; }
+  55% { transform: scale(1.07); opacity: 1; }
+  78% { transform: scale(0.975); }
+}
 
 @layer components {
   /* "backwards" on purpose: a filled transform would trap fixed pop-ups inside. */
@@ -114,6 +119,8 @@ body {
   .marquee:hover { animation-play-state: paused; }
   .float { animation: float 6s ease-in-out infinite; }
   .halo::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--color-amber); animation: halo 2s ease-out infinite; pointer-events: none; }
+  .key-release { animation: key-release 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  @media (prefers-reduced-motion: reduce) { .key-release { animation: none; } }
   .sheet { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
   @media (min-width: 40rem) { .sheet { animation-name: sheet-side; } }
 }

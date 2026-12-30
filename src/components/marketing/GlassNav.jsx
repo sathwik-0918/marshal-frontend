@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '@clerk/clerk-react';
+import { useAuth } from '../../lib/auth';
 import Brand from '../ui/Brand';
 
 export default function GlassNav() {

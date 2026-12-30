@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { useAuth, useClerk, useUser } from '@clerk/clerk-react';
-import { LayoutGrid, Calendar, MessageCircle, User, Plus, LogOut, Settings } from 'lucide-react';
+import { useAuth } from '../lib/auth';
+import AccountSheet from '../components/auth/AccountSheet';
+import { LayoutGrid, Calendar, MessageCircle, User, Plus } from 'lucide-react';
 import NotificationBell from '../components/layout/NotificationBell';
 import Brand from '../components/ui/Brand';
-import Sheet from '../components/ui/Sheet';
 
 const LINKS = [
   { to: '/app', icon: LayoutGrid, label: 'Overview' },
@@ -13,27 +13,6 @@ const LINKS = [
 
 function Tip({ children }) {
   return <span className="pointer-events-none absolute left-full z-50 ml-2 whitespace-nowrap rounded-sm border border-border bg-panel-raised px-2 py-1 text-xs text-chalk opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">{children}</span>;
-}
-
-function Account({ onClose }) {
-  const { user } = useUser();
-  const { openUserProfile, signOut } = useClerk();
-  const row = 'flex min-h-12 w-full items-center gap-3 rounded-lg border border-border px-4 text-sm transition hover:border-amber/70 active:scale-[0.98]';
-  return (
-    <Sheet title="Your account" onClose={onClose}>
-      <div className="mb-4 flex items-center gap-3">
-        {user?.imageUrl && <img src={user.imageUrl} alt="" className="h-12 w-12 rounded-full" />}
-        <div className="min-w-0">
-          <p className="truncate font-medium">{user?.fullName || 'Signed in'}</p>
-          <p className="truncate text-xs text-mist">{user?.primaryEmailAddress?.emailAddress}</p>
-        </div>
-      </div>
-      <div className="space-y-2">
-        <button type="button" className={row} onClick={() => { onClose(); openUserProfile(); }}><Settings size={18} className="text-amber" /> Manage account</button>
-        <button type="button" className={row} onClick={() => signOut({ redirectUrl: '/' })}><LogOut size={18} className="text-amber" /> Sign out</button>
-      </div>
-    </Sheet>
-  );
 }
 
 export default function AppShell({ topBarContent, children, inspector, onChatClick }) {
@@ -99,7 +78,7 @@ export default function AppShell({ topBarContent, children, inspector, onChatCli
         )}
       </nav>
 
-      {account && <Account onClose={closeAccount} />}
+      {account && <AccountSheet onClose={closeAccount} />}
 
       {onChatClick && (
         <button

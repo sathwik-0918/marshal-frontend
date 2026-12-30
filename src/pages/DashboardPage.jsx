@@ -1,4 +1,4 @@
-import { useUser } from '@clerk/clerk-react';
+import { useAuth } from '../lib/auth';
 import { Link } from 'react-router-dom';
 import { ArrowRight, FileUp, Sparkles } from 'lucide-react';
 import AppShell from '../layouts/AppShell';
@@ -12,7 +12,7 @@ const ACTIONS = [
 ];
 
 export default function DashboardPage() {
-  const { user } = useUser();
+  const { user } = useAuth();
   const mine = useMySchedules();
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -26,7 +26,7 @@ export default function DashboardPage() {
           <div className="aurora -bottom-28 left-10 h-64 w-64 bg-amber/25" />
           <div className="relative">
             <p className="text-xs text-mist">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight sm:text-4xl">{hello}, <span className="text-shine">{user?.firstName ?? 'there'}</span></h2>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight sm:text-4xl">{hello}, <span className="text-shine">{user?.name?.split(' ')[0] || 'there'}</span></h2>
             <p className="mt-2 text-sm text-mist">What shall we plan today?</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:max-w-3xl">
               {ACTIONS.map(({ to, icon: Icon, title, text, main }) => (

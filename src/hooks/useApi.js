@@ -1,23 +1,21 @@
-import { useAuth } from '@clerk/clerk-react';
+import { expired } from '../lib/auth';
 import { request } from '../lib/request';
 import { aiKind, runTask } from '../lib/tasks';
-
-const API_URL = import.meta.env.VITE_API_URL;
 
 // Deliberately NOT wrapped in useCallback — callers only ever invoke
 // this immediately inside an effect, never store it as a dependency
 // that would re-trigger that effect every render.
 export function useApi() {
-  const { getToken } = useAuth();
-
   return async function apiFetch(path, options = {}) {
     const { timeout, signal, ...rest } = options;
     async function send(to, init, extra, limits) {
-      // Read the sign-in token now, after any wake-up wait: it expires in about a minute.
-      const token = await getToken().catch(() => null);
       const headers = { 'Content-Type': 'application/json', ...init.headers, ...extra };
-      if (token) headers.Authorization = `Bearer ${token}`;
-      return request(`${API_URL}${to}`, { ...init, headers }, limits);
+      try {
+        return await request(to, { ...init, headers }, limits);
+      } catch (err) {
+        if (err.status === 401) expired(); // the sign-in ran out: show the sign-in page
+        throw err;
+      }
     }
 
     const kind = aiKind(path, rest.method);

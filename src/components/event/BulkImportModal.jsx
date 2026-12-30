@@ -23,10 +23,9 @@ export default function BulkImportModal({ scheduleId, onClose, onImported }) {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const token = await window.Clerk?.session?.getToken();
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/schedules/${scheduleId}/activities/bulk-import/preview`, {
+      const res = await fetch(`/api/schedules/${scheduleId}/activities/bulk-import/preview`, {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: { 'X-Marshal': '1' },
         body: formData,
       });
       const data = await res.json();

@@ -50,9 +50,8 @@ export default function CreateSchedulePage() {
       const formData = new FormData();
       formData.append('file', file);
       const send = async (extra, signal) => {
-        const token = await window.Clerk?.session?.getToken(); // after any wake-up wait
-        const body = await request(`${import.meta.env.VITE_API_URL}/api/schedules/from-file/preview-document`, {
-          method: 'POST', headers: { ...extra, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: formData,
+        const body = await request(`/api/schedules/from-file/preview-document`, {
+          method: 'POST', headers: extra, body: formData,
         }, { signal, timeout: 8 * 60000 });
         return body;
       };

@@ -44,8 +44,7 @@ export default function PeopleDirectory({ scheduleId, isOwner, onClose }) {
   const readFile = (file) => file && run(async () => {
     const body = new FormData();
     body.append('file', file);
-    const token = await window.Clerk?.session?.getToken();
-    const res = await fetch(`${import.meta.env.VITE_API_URL}${url}/file`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body });
+    const res = await fetch(`${url}/file`, { method: 'POST', headers: { 'X-Marshal': '1' }, body });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(out.error || 'Could not read that file.');
     setRows(out.rows);

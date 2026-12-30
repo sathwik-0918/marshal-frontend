@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useAuth } from '@clerk/clerk-react';
+import { useAuth } from '../lib/auth';
 import { ArrowRight, Eye, FileDown, MessageSquareText, ShieldCheck, Undo2, WandSparkles } from 'lucide-react';
 import GlassNav from '../components/marketing/GlassNav';
 import ScheduleReflowDemo from '../components/marketing/ScheduleReflowDemo';
@@ -30,7 +30,7 @@ const TICKER = [
   ['14:30', 'Seminar', 'Main Hall', 'Now', 'text-amber'],
   ['15:20', 'Operating Systems', 'Room 118', 'Swapped', 'text-info'],
 ];
-const STACK = ['React', 'Express', 'MongoDB', 'FastAPI', 'LangGraph', 'OR-Tools CP-SAT', 'Groq', 'Clerk'];
+const STACK = ['React', 'Express', 'MongoDB', 'FastAPI', 'LangGraph', 'OR-Tools CP-SAT', 'Groq', 'OpenID Connect'];
 
 export default function LandingPage() {
   const { isSignedIn } = useAuth();

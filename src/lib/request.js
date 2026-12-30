@@ -10,7 +10,8 @@ export async function request(url, options = {}, { signal, timeout = 90000 } = {
   let res
   let data = null
   try {
-    res = await fetch(url, { ...options, signal: stop.signal })
+    // The server only accepts changes that carry this header, which other websites cannot add.
+    res = await fetch(url, { ...options, headers: { ...options.headers, 'X-Marshal': '1' }, signal: stop.signal })
     const json = res.headers.get('content-type')?.includes('json')
     if (json) data = await res.json().catch((err) => { if (res.ok) throw err; return null })
   } catch {

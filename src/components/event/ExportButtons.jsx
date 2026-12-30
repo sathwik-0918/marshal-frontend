@@ -1,18 +1,15 @@
 import { useState } from 'react';
 import { Download, Printer } from 'lucide-react';
-import { useAuth } from '@clerk/clerk-react';
 import Button from '../primitives/Button';
 
 export default function ExportButtons({ scheduleId, accessCode, name, stacked }) {
-  const { getToken } = useAuth();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
   async function fetchFile(query) {
-    const token = await getToken().catch(() => null);
-    const headers = { ...(token && { Authorization: `Bearer ${token}` }), ...(accessCode && { 'x-access-code': accessCode }) };
+    const headers = accessCode ? { 'x-access-code': accessCode } : {};
     const today = new Date().toLocaleDateString('en-CA'); // the viewer's date, not the server's
-    const res = await fetch(`${import.meta.env.VITE_API_URL}/api/schedules/${scheduleId}/export?${query}&today=${today}`, { headers, signal: AbortSignal.timeout?.(90000) });
+    const res = await fetch(`/api/schedules/${scheduleId}/export?${query}&today=${today}`, { headers, signal: AbortSignal.timeout?.(90000) });
     if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'The download did not work. Please try again.');
     return res;
   }

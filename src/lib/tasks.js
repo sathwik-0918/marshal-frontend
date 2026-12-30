@@ -4,7 +4,7 @@
 import { doubt, hold, touch, wake } from './engine'
 import { estimate, record } from './timings'
 
-const API = import.meta.env.VITE_API_URL
+const API = '' // same address as the website
 const KINDS = {
   timetable: ['Creating your timetable', 90],
   plan: ['Creating your schedule', 45],

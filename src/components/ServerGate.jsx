@@ -4,7 +4,7 @@ import { clock, estimate, left, record } from '../lib/timings'
 import useElapsed from '../hooks/useElapsed'
 import ProgressBar from './ProgressBar'
 
-const HEALTH = `${import.meta.env.VITE_API_URL}/api/health`
+const HEALTH = '/api/health'
 
 async function ping() {
   const stop = new AbortController()

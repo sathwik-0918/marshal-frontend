@@ -5,7 +5,7 @@ import { SCHEDULE_TYPE_GUIDES, buildAiInstructions, downloadCsvTemplate } from '
 export default function ScheduleTypeGuide() {
   const [selected, setSelected] = useState(SCHEDULE_TYPE_GUIDES[0]);
   const [copied, setCopied] = useState(false);
-  const instructions = buildAiInstructions(selected.shape, selected.domainHint);
+  const instructions = buildAiInstructions(selected.shape, selected.domainHint, selected.id);
 
   async function handleCopy() {
     await navigator.clipboard.writeText(instructions);

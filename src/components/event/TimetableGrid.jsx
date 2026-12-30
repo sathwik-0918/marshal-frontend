@@ -25,6 +25,27 @@ function formatMinutes(min) {
 // session actually covers; a gap between two covered intervals (lunch)
 // becomes a thin break row. A session spanning several intervals is ONE
 // block placed across those rows - never repeated per row.
+const BREAK_TITLE = /^\s*(lunch|short|tea|interval|recess|break)(\s*(break|time|hour))?\s*$/i;
+
+// Older imports saved one entry per period and a "Lunch" cell: show a long class as one block
+// and leave lunch as a gap. Only for class timetables, which name their teachers.
+// "periods" keeps every original period, so the rows of the grid stay one per period.
+function joinPeriods(items) {
+  if (!items.some((e) => e.meta?.faculty)) return { joined: items, periods: items };
+  const open = new Map();
+  const joined = [];
+  const periods = items.filter((e) => !BREAK_TITLE.test(e.title) || e.meta?.faculty);
+  [...periods].sort((a, b) => a._start - b._start).forEach((e) => {
+    const key = [e.weekday, e.title, e.venue, e.meta?.faculty, e.meta?.section].map((v) => String(v || '').trim().toLowerCase()).join('|');
+    const before = open.get(key);
+    if (before && e._start === before._end) { before._end = e._end; return; }
+    const copy = { ...e };
+    open.set(key, copy);
+    joined.push(copy);
+  });
+  return { joined, periods };
+}
+
 function buildLayout(entries) {
   const parsed = entries
     .map((e) => ({ ...e, _start: toMinutes(e.startTime), _end: toMinutes(e.endTime) }))
@@ -33,9 +54,9 @@ function buildLayout(entries) {
 
   const lengths = parsed.filter((e) => e._end !== null && e._end > e._start).map((e) => e._end - e._start);
   const fallbackLength = lengths.length ? Math.min(...lengths) : 50;
-  const items = parsed.map((e) => ({ ...e, _end: e._end !== null && e._end > e._start ? e._end : e._start + fallbackLength }));
+  const { joined: items, periods } = joinPeriods(parsed.map((e) => ({ ...e, _end: e._end !== null && e._end > e._start ? e._end : e._start + fallbackLength })));
 
-  const boundaries = [...new Set(items.flatMap((e) => [e._start, e._end]))].sort((a, b) => a - b);
+  const boundaries = [...new Set(periods.flatMap((e) => [e._start, e._end]))].sort((a, b) => a - b);
   const slots = [];
   for (let i = 0; i < boundaries.length - 1; i += 1) {
     const start = boundaries[i];

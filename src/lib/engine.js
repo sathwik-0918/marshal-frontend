@@ -3,7 +3,7 @@
 // browser itself also knocks on the assistant's door.
 import { load, record, save } from './timings'
 
-const API = import.meta.env.VITE_API_URL
+const API = '' // same address as the website
 const DIRECT = import.meta.env.VITE_ML_URL
 const FRESH = 9 * 60 * 1000
 const GIVE_UP = 5 * 60 * 1000

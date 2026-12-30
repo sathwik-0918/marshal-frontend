@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useAuth } from '@clerk/clerk-react';
+import { useAuth } from '../../lib/auth';
 import { Bell, X } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
 

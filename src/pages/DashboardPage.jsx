@@ -2,7 +2,7 @@ import { useAuth } from '../lib/auth';
 import { Link } from 'react-router-dom';
 import { ArrowRight, FileUp, Sparkles } from 'lucide-react';
 import AppShell from '../layouts/AppShell';
-import ScheduleList from '../components/ui/ScheduleList';
+import HomeSchedules from '../components/event/HomeSchedules';
 import useMySchedules from '../hooks/useMySchedules';
 import { spot } from '../utils/spot';
 
@@ -16,10 +16,8 @@ export default function DashboardPage() {
   const mine = useMySchedules();
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const stats = [['Schedules', mine.list.length], ['Live', mine.list.filter((s) => s.status === 'live').length], ['Drafts', mine.list.filter((s) => s.status === 'draft').length]];
-
   return (
-    <AppShell topBarContent={<h1 className="text-sm font-semibold">Overview</h1>}>
+    <AppShell topBarContent={<h1 className="text-sm font-semibold">Home</h1>}>
       <div className="mx-auto max-w-[100rem] space-y-6">
         <section className="rise relative overflow-hidden rounded-2xl border border-border bg-panel p-5 sm:p-8">
           <div className="aurora -right-10 -top-24 h-64 w-64 bg-cat-fest/30" />
@@ -44,24 +42,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {mine.status === 'ready' && mine.list.length > 0 && (
-          <div className="grid grid-cols-3 gap-3 lg:max-w-xl">
-            {stats.map(([label, value], i) => (
-              <div key={label} className="rise rounded-lg border border-border bg-panel p-3" style={{ '--i': i + 1 }}>
-                <p className="font-mono text-2xl text-amber">{value}</p>
-                <p className="text-xs text-mist">{label}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-medium text-mist">Your schedules</h2>
-            {mine.list.length > 4 && <Link to="/schedules" className="text-xs text-amber hover:underline">See all</Link>}
-          </div>
-          <ScheduleList {...mine} list={mine.list.slice(0, 4)} />
-        </section>
+        <HomeSchedules mine={mine} />
       </div>
     </AppShell>
   );

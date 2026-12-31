@@ -15,7 +15,7 @@ const TONE = {
 }
 const day = (value) => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
-function Card({ s, index, menu }) {
+function Card({ s, index, menu, label }) {
   const tone = TONE[s.category] || 'var(--color-amber)'
   return (
     <Link to={`/events/${s._id}`} onPointerMove={spot} style={{ '--i': Math.min(index, 8) }}
@@ -24,6 +24,7 @@ function Card({ s, index, menu }) {
         <span className="flex h-10 w-10 items-center justify-center rounded-md" style={{ color: tone, background: `color-mix(in srgb, ${tone} 16%, transparent)` }}><CalendarDays size={20} /></span>
         <span className={`flex items-center gap-2 ${menu ? 'mr-9' : ''}`}>
           {s.visibility === 'public' && <span title="Public: everyone can view it" className="text-info"><Globe size={15} aria-label="Public" /></span>}
+          {label && <span className="rounded-full bg-amber/15 px-2 py-0.5 text-[11px] text-amber">{label}</span>}
           <StatusBadge status={BADGE[s.status] ?? 'scheduled'} />
         </span>
       </div>
@@ -39,11 +40,14 @@ function Card({ s, index, menu }) {
 
 const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
 
-export default function ScheduleList({ status, list, retry, empty = 'No timetables yet. Your first one takes a few minutes.', create = true }) {
+export default function ScheduleList({ status, list, retry, empty = 'No timetables yet. Your first one takes a few minutes.', create = true, tag = false }) {
   const { user } = useAuth()
   const [editing, setEditing] = useState(null)
   const [changed, setChanged] = useState(false)
-  const owns = (s) => Boolean(user) && s.members?.some((m) => m.userId === user.id && m.role === 'owner')
+  const roleIn = (s) => user && s.members?.find((m) => m.userId === user.id)?.role
+  const owns = (s) => roleIn(s) === 'owner'
+  // Public timetables of others arrive without a member list, so they get no label.
+  const labelOf = (s) => (tag && roleIn(s) ? (owns(s) ? 'Yours' : 'Shared with you') : '')
   const close = () => {
     setEditing(null)
     if (changed) retry() // reload only when something really changed
@@ -73,7 +77,7 @@ export default function ScheduleList({ status, list, retry, empty = 'No timetabl
       <div className={grid}>
         {list.map((s, i) => (
           <div key={s._id} className="relative flex min-w-0 transition-transform hover:-translate-y-1 [&>a]:flex-1">
-            <Card s={s} index={i} menu={owns(s)} />
+            <Card s={s} index={i} menu={owns(s)} label={labelOf(s)} />
             {owns(s) && (
               <button type="button" onClick={() => setEditing(s)} aria-label={`Settings and delete for ${s.name}`} title="Settings and delete"
                 className="absolute right-2 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full text-mist hover:bg-panel-raised hover:text-chalk">

@@ -7,8 +7,8 @@ import NotificationBell from '../components/layout/NotificationBell';
 import Brand from '../components/ui/Brand';
 
 const LINKS = [
-  { to: '/app', icon: LayoutGrid, label: 'Overview' },
-  { to: '/schedules', icon: Calendar, label: 'Schedules' },
+  { to: '/app', icon: LayoutGrid, label: 'Home' },
+  { to: '/schedules', icon: Calendar, label: 'My schedules' },
 ];
 
 function Tip({ children }) {
@@ -22,7 +22,7 @@ export default function AppShell({ topBarContent, children, inspector, onChatCli
 
   const rail = 'group relative flex h-11 w-11 items-center justify-center rounded-sm transition hover:bg-panel hover:text-chalk hover:scale-105';
   const railLink = ({ isActive }) => `${rail} ${isActive ? 'bg-panel-raised text-amber shadow-[inset_3px_0_0_var(--color-amber)]' : 'text-mist'}`;
-  const tab = ({ isActive }) => `flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 text-[11px] ${isActive ? 'text-amber' : 'text-mist'}`;
+  const tab = ({ isActive }) => `flex min-h-11 min-w-14 flex-col whitespace-nowrap items-center justify-center gap-0.5 text-[11px] ${isActive ? 'text-amber' : 'text-mist'}`;
 
   return (
     <div className="flex h-dvh bg-ink text-chalk">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import TeacherFixes from '../components/event/TeacherFixes';
 import TimetableCheck from '../components/event/TimetableCheck';
+import { sectionsWithoutTeachers } from '../utils/timetableChecks';
 import { cleanTimetable, entryProblems, removeTitles, renameTeacher, teacherProblems, withFaculty } from '../utils/teacherNames';
 import { Busy } from '../components/ui/Busy';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -114,6 +115,8 @@ export default function CreateSchedulePage() {
     setError(null);
     if (!form.name.trim()) { setError('Give this schedule a name before creating it.'); return; }
     if (teachers.count) { setError('Fix the teacher names first.'); return; }
+    const unnamed = sectionsWithoutTeachers(referenceEntries);
+    if (unnamed.length && !window.confirm(`No teacher is named for any class in ${unnamed.map((s) => (s ? `Section ${s}` : 'the class')).join(', ')}.\n\nThis usually means the teacher table was not read. Create the timetable anyway?`)) return;
     setSubmitting(true);
     try {
       const created = await apiFetch('/api/schedules/from-file/confirm', {

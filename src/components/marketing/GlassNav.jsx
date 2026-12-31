@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../../lib/auth';
+import { remembered, useAuth } from '../../lib/auth';
 import Brand from '../ui/Brand';
 
 export default function GlassNav() {
-  const { isSignedIn } = useAuth();
+  const auth = useAuth();
+  const isSignedIn = auth.isSignedIn || (!auth.isLoaded && remembered());
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);

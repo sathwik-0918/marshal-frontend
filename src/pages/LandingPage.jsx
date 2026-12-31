@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom';
-import { useAuth } from '../lib/auth';
+import { useEffect, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
+import { remembered, useAuth } from '../lib/auth';
 import { ArrowRight, Eye, FileDown, MessageSquareText, ShieldCheck, Undo2, WandSparkles } from 'lucide-react';
 import GlassNav from '../components/marketing/GlassNav';
 import ScheduleReflowDemo from '../components/marketing/ScheduleReflowDemo';
@@ -30,17 +31,22 @@ const TICKER = [
   ['14:30', 'Seminar', 'Main Hall', 'Now', 'text-amber'],
   ['15:20', 'Operating Systems', 'Room 118', 'Swapped', 'text-info'],
 ];
-const STACK = ['React', 'Express', 'MongoDB', 'FastAPI', 'LangGraph', 'OR-Tools CP-SAT', 'Groq', 'OpenID Connect'];
+// True only when the browser was opened straight on the home page, not when someone comes back to it.
+let openedHere = window.location.pathname === '/' && !window.location.hash;
 
 export default function LandingPage() {
-  const { isSignedIn } = useAuth();
+  const auth = useAuth();
+  const [goIn] = useState(() => openedHere && remembered());
+  useEffect(() => { openedHere = false; }, []);
+  const isSignedIn = auth.isSignedIn || (!auth.isLoaded && remembered());
+  if (goIn) return <Navigate to="/app" replace />;
   const start = isSignedIn ? '/app' : '/sign-up';
 
   return (
     <div id="top" className="min-h-dvh overflow-x-clip bg-ink text-chalk">
       <GlassNav />
 
-      <section className="relative px-4 pb-14 pt-28 sm:px-6 sm:pt-40">
+      <section className="relative px-4 pb-10 pt-24 sm:px-6 sm:pb-12 sm:pt-28">
         <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
         <div className="aurora -top-24 left-[8%] h-72 w-72 bg-cat-fest/25 sm:h-96 sm:w-96" />
         <div className="aurora right-[6%] top-16 h-64 w-64 bg-amber/20 sm:h-96 sm:w-96" />
@@ -71,7 +77,7 @@ export default function LandingPage() {
             {FACTS.map(({ icon: Icon, text }) => <li key={text} className="flex items-center gap-1.5"><Icon size={14} className="text-success" />{text}</li>)}
           </ul>
 
-          <div className="rise mt-12 flex w-full justify-center" style={{ '--i': 5 }}>
+          <div className="rise mt-8 flex w-full justify-center" style={{ '--i': 5 }}>
             <div className="float flex w-full justify-center"><ScheduleReflowDemo /></div>
           </div>
         </div>
@@ -89,7 +95,8 @@ export default function LandingPage() {
         </div>
       </div>
 
-      <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
+      {/* Lands with its top at the top of the screen, so the moving strip is out of view. */}
+      <section id="how" className="mx-auto max-w-6xl px-4 pb-16 pt-24 sm:px-6 sm:pb-24 sm:pt-28">
         <Reveal><h2 className="text-center text-xl font-semibold tracking-tight sm:text-3xl">Three steps, no spreadsheets</h2></Reveal>
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {STEPS.map(({ icon: Icon, title, text }, i) => (
@@ -121,24 +128,6 @@ export default function LandingPage() {
             </Reveal>
           ))}
         </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-        <Reveal>
-          <div className="relative overflow-hidden rounded-3xl border border-amber/30 bg-panel p-8 text-center sm:p-12">
-            <div className="aurora -bottom-32 left-1/2 h-64 w-64 bg-amber/25" />
-            <div className="relative">
-              <h2 className="text-xl font-semibold tracking-tight sm:text-3xl">Your next timetable can take minutes.</h2>
-              <Link to={start} className="btn-glow mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl bg-amber px-7 text-sm font-semibold text-ink transition hover:-translate-y-0.5 active:scale-95">
-                Try it now <ArrowRight size={16} />
-              </Link>
-              <p className="mt-8 text-xs text-mist">Under the hood</p>
-              <ul className="mt-3 flex flex-wrap justify-center gap-2">
-                {STACK.map((name) => <li key={name} className="rounded-full border border-border bg-panel-raised px-3 py-1 font-mono text-[11px] text-mist">{name}</li>)}
-              </ul>
-            </div>
-          </div>
-        </Reveal>
       </section>
 
       <footer className="flex flex-col items-center gap-2 border-t border-border px-4 py-8 text-xs text-mist">

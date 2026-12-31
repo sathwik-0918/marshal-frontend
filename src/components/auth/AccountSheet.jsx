@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Busy } from '../ui/Busy';
-import { KeyRound, LogOut, MonitorSmartphone, Pencil } from 'lucide-react';
+import { KeyRound, Laptop, LogOut, MonitorSmartphone, Pencil } from 'lucide-react';
 import Sheet from '../ui/Sheet';
+import Devices from './Devices';
 import { request } from '../../lib/request';
 import { signedIn, signOut, useAuth } from '../../lib/auth';
 
@@ -63,6 +64,8 @@ export default function AccountSheet({ onClose }) {
           </form>
         ) : <p className="text-sm text-mist">You sign in with Google. To add a password, sign out and choose "Forgot password" on the sign-in page.</p>)}
         {message.text && <p role="status" className={`text-sm ${message.ok ? 'text-success' : 'text-critical'}`}>{message.text}</p>}
+        <button type="button" className={row} aria-expanded={open === 'devices'} onClick={() => toggle('devices')}><Laptop size={18} className="text-amber" /> Signed-in devices</button>
+        {open === 'devices' && <Devices />}
         <button type="button" className={row} onClick={() => signOut().catch((err) => setMessage({ ok: false, text: err.message }))}><LogOut size={18} className="text-amber" /> Sign out</button>
         <button type="button" className={row} onClick={() => window.confirm('Sign out on every phone and computer?') && signOut(true).catch((err) => setMessage({ ok: false, text: err.message }))}>
           <MonitorSmartphone size={18} className="text-amber" /> Sign out everywhere

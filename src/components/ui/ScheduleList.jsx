@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BlockCube } from './Busy'
-import { ArrowRight, CalendarDays, MapPin, Plus } from 'lucide-react'
+import { ArrowRight, CalendarDays, EllipsisVertical, Globe, MapPin, Plus } from 'lucide-react'
+import ScheduleSettings from '../event/ScheduleSettings'
+import { useAuth } from '../../lib/auth'
 import StatusBadge from '../primitives/StatusBadge'
 import { spot } from '../../utils/spot'
 
@@ -12,14 +15,17 @@ const TONE = {
 }
 const day = (value) => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
-function Card({ s, index }) {
+function Card({ s, index, menu }) {
   const tone = TONE[s.category] || 'var(--color-amber)'
   return (
     <Link to={`/events/${s._id}`} onPointerMove={spot} style={{ '--i': Math.min(index, 8) }}
-      className="rise spotlight group flex min-w-0 flex-col rounded-lg border border-border bg-panel p-4 transition hover:-translate-y-1 hover:border-amber/60 hover:shadow-xl active:scale-[0.98]">
+      className="rise spotlight group flex min-w-0 flex-col rounded-lg border border-border bg-panel p-4 transition hover:border-amber/60 hover:shadow-xl active:scale-[0.98]">
       <div className="flex items-center justify-between gap-2">
         <span className="flex h-10 w-10 items-center justify-center rounded-md" style={{ color: tone, background: `color-mix(in srgb, ${tone} 16%, transparent)` }}><CalendarDays size={20} /></span>
-        <StatusBadge status={BADGE[s.status] ?? 'scheduled'} />
+        <span className={`flex items-center gap-2 ${menu ? 'mr-9' : ''}`}>
+          {s.visibility === 'public' && <span title="Public: everyone can view it" className="text-info"><Globe size={15} aria-label="Public" /></span>}
+          <StatusBadge status={BADGE[s.status] ?? 'scheduled'} />
+        </span>
       </div>
       <h3 className="mt-3 break-words text-base font-semibold">{s.name}</h3>
       <p className="mt-1 flex items-center gap-1.5 text-sm text-mist"><MapPin size={13} className="shrink-0" /><span className="truncate">{s.location || 'No location set'}</span></p>
@@ -33,14 +39,23 @@ function Card({ s, index }) {
 
 const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
 
-export default function ScheduleList({ status, list, retry, empty = 'No timetables yet. Your first one takes a few minutes.' }) {
+export default function ScheduleList({ status, list, retry, empty = 'No timetables yet. Your first one takes a few minutes.', create = true }) {
+  const { user } = useAuth()
+  const [editing, setEditing] = useState(null)
+  const [changed, setChanged] = useState(false)
+  const owns = (s) => Boolean(user) && s.members?.some((m) => m.userId === user.id && m.role === 'owner')
+  const close = () => {
+    setEditing(null)
+    if (changed) retry() // reload only when something really changed
+    setChanged(false)
+  }
   if (status === 'loading') {
     return <BlockCube label="Loading your schedules" className="py-16" />
   }
   if (status === 'error') {
     return (
       <div className="rounded-lg border border-critical/40 bg-panel p-5 text-sm">
-        <p>We couldn&apos;t load your schedules. Check your internet connection.</p>
+        <p>We couldn&apos;t load the schedules. Check your internet connection.</p>
         <button type="button" onClick={retry} className="mt-3 min-h-11 rounded-sm border border-border px-4 hover:border-amber">Try again</button>
       </div>
     )
@@ -49,9 +64,26 @@ export default function ScheduleList({ status, list, retry, empty = 'No timetabl
     return (
       <div className="rounded-lg border border-dashed border-border p-8 text-center">
         <p className="text-sm text-mist">{empty}</p>
-        <Link to="/schedules/new" className="btn-glow mt-4 inline-flex min-h-11 items-center gap-2 rounded-sm bg-amber px-5 text-sm font-medium text-ink"><Plus size={16} /> Create a timetable</Link>
+        {create && <Link to="/schedules/new" className="btn-glow mt-4 inline-flex min-h-11 items-center gap-2 rounded-sm bg-amber px-5 text-sm font-medium text-ink"><Plus size={16} /> Create a timetable</Link>}
       </div>
     )
   }
-  return <div className={grid}>{list.map((s, i) => <Card key={s._id} s={s} index={i} />)}</div>
+  return (
+    <>
+      <div className={grid}>
+        {list.map((s, i) => (
+          <div key={s._id} className="relative flex min-w-0 transition-transform hover:-translate-y-1 [&>a]:flex-1">
+            <Card s={s} index={i} menu={owns(s)} />
+            {owns(s) && (
+              <button type="button" onClick={() => setEditing(s)} aria-label={`Settings and delete for ${s.name}`} title="Settings and delete"
+                className="absolute right-2 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full text-mist hover:bg-panel-raised hover:text-chalk">
+                <EllipsisVertical size={18} />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {editing && <ScheduleSettings schedule={editing} onClose={close} onChanged={() => setChanged(true)} onDeleted={() => { setEditing(null); setChanged(false); retry() }} />}
+    </>
+  )
 }

@@ -12,8 +12,9 @@ const simple = (text) => String(text || '').toLowerCase().replace(/[^a-z0-9]/g, 
 const sectionOf = (entry) => (entry.metadata || []).map((m) => /^\s*section\s*:\s*(.*)/i.exec(m)?.[1]).find(Boolean)?.trim() || ''
 const who = (section) => (section ? `Section ${section}` : 'The class')
 
-// null when this is not a class timetable (no teachers named).
-export function timetableChecks(entries) {
+const NO_TEACHER_NEEDED = /lunch|break|library|free|interval/i
+
+function classesOf(entries) {
   const classes = []
   entries.forEach((e, index) => {
     const start = minutes(e.start_time)
@@ -21,11 +22,37 @@ export function timetableChecks(entries) {
     if (e.entry_type !== 'recurring_weekly' || !DAYS.includes(e.weekday) || start === null || end === null || end <= start) return
     classes.push({ index, day: e.weekday, start, end, title: e.title || '', venue: e.venue || '', section: sectionOf(e), names: splitNames(facultyOf(e)) })
   })
+  return classes
+}
+
+// Sections where not one class has a teacher, while other sections do: a sign the teacher
+// table was not read, and the timetable must not be created without the person knowing.
+export function sectionsWithoutTeachers(entries) {
+  const classes = classesOf(entries)
+  if (!classes.some((c) => c.names.length)) return []
+  return [...new Set(classes.map((c) => c.section))].filter((s) => !classes.some((c) => c.section === s && c.names.length)).sort()
+}
+
+// null when this is not a class timetable (no teachers named).
+export function timetableChecks(entries) {
+  const classes = classesOf(entries)
   if (!classes.some((c) => c.names.length)) return null
 
   const found = new Map()
   const add = (key, issue) => { if (!found.has(key)) found.set(key, issue) }
   const teachers = new Map()
+  const unnamed = sectionsWithoutTeachers(entries)
+  for (const section of [...new Set(classes.map((c) => c.section))].sort()) {
+    const missing = classes.filter((c) => c.section === section && !c.names.length && !NO_TEACHER_NEEDED.test(c.title))
+    if (!missing.length) continue
+    const titles = [...new Set(missing.map((c) => c.title))]
+    add(`untaught|${section}`, {
+      index: missing[0].index,
+      text: unnamed.includes(section)
+        ? `${who(section)}: no teacher is named for any class.`
+        : `${who(section)}: no teacher is named for ${titles.map((t) => `"${t}"`).join(', ')}.`,
+    })
+  }
   const days = DAYS.filter((d) => classes.some((c) => c.day === d))
   for (const day of days) {
     const today = classes.filter((c) => c.day === day).sort((a, b) => a.start - b.start)

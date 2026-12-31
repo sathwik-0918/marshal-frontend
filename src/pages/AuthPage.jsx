@@ -4,7 +4,8 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, MailCheck, User } from 'lucide-react';
 import AuthLayout from '../components/ui/AuthLayout';
 import { request } from '../lib/request';
-import { signedIn, useAuth } from '../lib/auth';
+import { remembered, signedIn, useAuth } from '../lib/auth';
+import Loader from '../components/ui/Loader';
 
 const GOOGLE_PROBLEMS = {
   google_cancelled: 'Google sign-in was cancelled.',
@@ -55,7 +56,7 @@ function Strength({ value, min }) {
 }
 
 export default function AuthPage({ start }) {
-  const { isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -81,6 +82,8 @@ export default function AuthPage({ start }) {
   }, [wait]);
 
   if (isSignedIn) return <Navigate to={from} replace />;
+  // Someone who signed in here before: wait for the check instead of asking for the password again.
+  if (!isLoaded && remembered()) return <Loader text="Signing you in" />;
 
   const set = (name) => (e) => setForm({ ...form, [name]: e.target.value });
   const go = (next) => { setMode(next); setError(''); setNote(''); setForm((f) => ({ ...f, password: '', code: '' })); };

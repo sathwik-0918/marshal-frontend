@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
-import { MapPin, Calendar, Plus, Users, CalendarPlus, Share2, SlidersHorizontal } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import ScheduleSettings from '../components/event/ScheduleSettings';
+import { MapPin, Calendar, Plus, Users, CalendarPlus, Share2, SlidersHorizontal, Settings } from 'lucide-react';
 import Sheet from '../components/ui/Sheet';
 import Loader from '../components/ui/Loader';
 import AppShell from '../layouts/AppShell';
@@ -32,6 +33,8 @@ import EditDependenciesModal from '../components/event/EditDependenciesModal';
 export default function EventPage() {
   const { eventId } = useParams();
   const apiFetch = useApi();
+  const navigate = useNavigate();
+  const [showSettings, setShowSettings] = useState(false);
 
   const [schedule, setSchedule] = useState(null);
   const [activities, setActivities] = useState([]);
@@ -143,6 +146,12 @@ export default function EventPage() {
             <p className="truncate text-xs text-mist">{[schedule.status, schedule.location].filter(Boolean).join(' · ')}</p>
           </div>
           {!isMember && <span className="shrink-0 text-xs text-mist">Public view</span>}
+          {viewerRole === 'owner' && (
+            <button type="button" onClick={() => setShowSettings(true)} aria-label="Timetable settings: who can see it, or delete it" title="Settings and delete"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-mist transition hover:rotate-45 hover:bg-panel-raised hover:text-chalk">
+              <Settings size={18} />
+            </button>
+          )}
         </>
       }
       inspector={
@@ -192,6 +201,9 @@ export default function EventPage() {
             </div>
           </Sheet>
         )}
+        {showSettings && <ScheduleSettings schedule={schedule} onClose={() => setShowSettings(false)}
+          onChanged={(saved) => setSchedule((s) => ({ ...s, visibility: saved.visibility, accessCode: saved.accessCode }))}
+          onDeleted={() => navigate('/schedules', { replace: true })} />}
         {showCollege && <CollegePanel scheduleId={eventId} onClose={() => setShowCollege(false)} onChanged={() => setRefreshTick((t) => t + 1)} />}
         {showDirectory && <PeopleDirectory scheduleId={eventId} isOwner={viewerRole === 'owner'} onClose={() => setShowDirectory(false)} />}
         {showYear && <AddYearPanel scheduleId={eventId} entries={referenceEntries} isOwner={viewerRole === 'owner'}

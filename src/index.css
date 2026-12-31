@@ -130,3 +130,6 @@ body {
 /* Large monitors and TVs: everything grows together. */
 @media (min-width: 1920px) { html { font-size: 112.5%; } }
 @media (min-width: 2560px) { html { font-size: 137.5%; } }
+
+/* "See how it works" glides to its section. */
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }

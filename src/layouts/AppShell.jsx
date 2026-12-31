@@ -26,7 +26,7 @@ export default function AppShell({ topBarContent, children, inspector, onChatCli
 
   return (
     <div className="flex h-dvh bg-ink text-chalk">
-      <nav aria-label="Main" className="hidden w-16 flex-col items-center gap-1 border-r border-border py-4 md:flex">
+      <nav aria-label="Main" className="relative z-30 hidden w-16 flex-col items-center gap-1 border-r border-border py-4 md:flex">
         <Link to={isSignedIn ? '/app' : '/'} className="mb-4 transition hover:rotate-6" aria-label="Home"><Brand /></Link>
         {isSignedIn && (
           <>

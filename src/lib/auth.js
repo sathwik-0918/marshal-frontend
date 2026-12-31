@@ -7,7 +7,18 @@ const listeners = new Set()
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('marshal-auth') : null
 let loading = null
 
+// Only a note that this browser signed in before, so opening the site can go straight in.
+// It grants nothing: the server still checks the cookie.
+const NOTE = 'marshal-signed-in'
+export function remembered() {
+  try { return localStorage.getItem(NOTE) === '1' } catch { return false }
+}
+function remember(user) {
+  try { user ? localStorage.setItem(NOTE, '1') : localStorage.removeItem(NOTE) } catch { /* private mode */ }
+}
+
 function set(user) {
+  remember(user)
   state = { isLoaded: true, isSignedIn: Boolean(user), user: user || null }
   listeners.forEach((listener) => listener())
 }

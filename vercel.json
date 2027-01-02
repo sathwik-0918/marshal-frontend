@@ -1,7 +1,15 @@
 {
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "https://marshal-api-kum3.onrender.com/api/$1",
+      "transforms": [
+        { "type": "request.headers", "op": "set", "target": { "key": "x-origin-secret" }, "args": "$ORIGIN_SECRET", "env": ["ORIGIN_SECRET"] }
+      ]
+    }
+  ],
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://marshal-api-kum3.onrender.com/api/:path*" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

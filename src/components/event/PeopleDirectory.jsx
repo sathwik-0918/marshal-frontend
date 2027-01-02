@@ -70,7 +70,7 @@ export default function PeopleDirectory({ scheduleId, isOwner, onClose }) {
         <div className="space-y-4 overflow-y-auto p-4">
           <p className="text-xs text-mist">
             Everyone added here is told when the timetable changes. Students with a section hear only about their section.
-            {data.emailOn ? ' Emails are sent too.' : ' Email is not set up, so people see updates after signing in.'}
+            {data.emailOn ? ' Emails are sent too.' : ' People see updates after signing in.'}
           </p>
           <div className="flex gap-1 rounded-md bg-panel-raised p-1">
             {[['one', 'Add one person'], ['many', 'Add students from Excel']].map(([id, label]) => (

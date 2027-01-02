@@ -1,97 +1,63 @@
-// Ready-made requirement texts. Anything in [ ] is a blank with a sample value.
-// Every subject has one line per section, so a teacher is changed just by editing that line.
-const names = (list) => list.split(', ')
-const YEARS = {
-  1: {
-    name: '1st', meeting: ['Faculty Mentoring', 1],
-    theory: {
-      Mathematics: names('Dr. Ananya Rao, Prof. Kiran Reddy, Prof. Meera Nair'),
-      Physics: names('Prof. Sandeep Kumar, Dr. Lakshmi Iyer, Prof. Rahul Varma'),
-      'Programming in C': names('Prof. Vikram Shah, Prof. Priya Menon, Dr. Arjun Das'),
-      English: names('Prof. Neha Sharma, Prof. Rakesh Rao, Prof. Divya Reddy'),
-      'Electrical Basics': names('Prof. Madhav Joshi, Dr. Swathi Rao, Prof. Naveen Kumar'),
-    },
-    labs: ['Programming in C', 'Physics'],
-  },
-  2: {
-    name: '2nd', meeting: ['Faculty Mentoring', 1],
-    theory: {
-      'Data Structures': names('Dr. Ananya Rao, Prof. Kiran Reddy, Prof. Meera Nair'),
-      DBMS: names('Prof. Sandeep Kumar, Dr. Lakshmi Iyer, Prof. Rahul Varma'),
-      'Operating Systems': names('Prof. Vikram Shah, Prof. Priya Menon, Dr. Arjun Das'),
-      'Discrete Mathematics': names('Prof. Neha Sharma, Prof. Rakesh Rao, Prof. Divya Reddy'),
-      'Computer Organization': names('Prof. Madhav Joshi, Dr. Swathi Rao, Prof. Naveen Kumar'),
-    },
-    labs: ['Data Structures', 'DBMS', 'Operating Systems', 'Computer Organization'],
-  },
-  3: {
-    name: '3rd', meeting: ['Project Review', 1],
-    theory: {
-      'Computer Networks': names('Dr. Ananya Rao, Prof. Kiran Reddy, Prof. Meera Nair'),
-      'Machine Learning': names('Dr. Kavitha Menon, Prof. Harish Patel, Dr. Sanjay Gupta'),
-      'Software Engineering': names('Prof. Pooja Nair, Dr. Manoj Reddy, Prof. Akhil Verma'),
-      'Automata Theory': names('Prof. Nithya Rao, Prof. Gautham Das, Dr. Farah Khan'),
-      'Web Technologies': names('Prof. Sandeep Kumar, Dr. Lakshmi Iyer, Prof. Rahul Varma'),
-    },
-    labs: ['Machine Learning', 'Web Technologies', 'Computer Networks', 'Mini Project'],
-    extra: { 'Mini Project': 'Software Engineering' }, // taught by the same people
-  },
-  4: {
-    name: '4th', meeting: ['Placement Preparation', 3],
-    theory: {
-      'Artificial Intelligence': names('Dr. Kavitha Menon, Prof. Harish Patel, Dr. Sanjay Gupta'),
-      'Cloud Computing': names('Prof. Vikram Shah, Prof. Priya Menon, Dr. Arjun Das'),
-      'Cyber Security': names('Prof. Nithya Rao, Prof. Gautham Das, Dr. Farah Khan'),
-      'Big Data Analytics': names('Prof. Pooja Nair, Dr. Manoj Reddy, Prof. Akhil Verma'),
-      'Distributed Systems': names('Prof. Madhav Joshi, Dr. Swathi Rao, Prof. Naveen Kumar'),
-    },
-    labs: ['Artificial Intelligence', 'Cloud Computing'],
-    project: ['Final Year Capstone Project', 'Big Data Analytics'],
-  },
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { getEngine, retry, subscribe } from '../lib/engine'
+import { getTasks, subscribe as onTasks } from '../lib/tasks'
+import { clock, estimate, left } from '../lib/timings'
+import useElapsed from '../hooks/useElapsed'
+import ProgressBar from './ProgressBar'
+import WakeButton from './WakeButton'
+import useDraggable from '../hooks/useDraggable'
+
+// Small on phones and at the top, so it never covers the chat box.
+const card = 'w-52 max-w-full space-y-1 rounded-lg border bg-panel-raised px-2.5 py-1.5 text-left shadow-xl md:w-64 md:space-y-2 md:p-3'
+
+function Waking({ since, canOpen }) {
+  const elapsed = useElapsed(since)
+  const expected = estimate('wake', 75000)
+  if (elapsed < 2000) return null
+  return (
+    <div className={`${card} border-amber/60`}>
+      <span aria-hidden="true" className="mx-auto block h-1 w-8 rounded-full bg-mist/40" />
+      <p className="flex items-center justify-between gap-2 text-xs font-medium text-chalk md:text-sm">
+        <span>Waking the assistant</span><span className="tabular-nums text-amber">{clock(elapsed)}</span>
+      </p>
+      <ProgressBar elapsed={elapsed} expected={expected} label="Waking the assistant" height="clamp(48px, 7vmin, 80px)" />
+      <p className="hidden text-xs text-mist md:block">{left(elapsed, expected)}. It was asleep and your visit is starting it. Feel free to look around.</p>
+      {canOpen && <WakeButton />}
+    </div>
+  )
 }
 
-export function buildTemplate(year, count) {
-  const { name, theory, labs, extra = {}, project, meeting } = YEARS[year]
-  const letters = 'ABCDEF'.slice(0, count).split('')
-  // Sections D to F start with the teachers of A to C, and use their own set of labs.
-  const line = (label, section, i, subject, tail = '') =>
-    `- ${label}: sections ${section} taught by [Section ${section}: ${theory[subject][i % 3]}]${tail}`
-  const room = (n, i) => `[Shared Computing Lab ${n + 1 + (i > 2 ? 4 : 0)}]`
-  const lab = (subject, n, each = '') => letters.map((section, i) =>
-    line(`[${subject}] Lab`, section, i, extra[subject] || subject, ` in ${room(n, i)}${each}`))
-
-  return [
-    `Timetable for ${name} year, sections ${letters.join(', ')}.`,
-    'Working days: Monday to Saturday.',
-    '7 periods of 50 minutes a day, starting at 09:50, 10:40, 11:30, 12:20, 13:50, 14:40 and 15:30. Lunch is 1:10 to 1:50.',
-    `Classrooms: ${letters.map((l, i) => `Section ${l} uses [Room ${year}0${i + 1}]`).join(', ')}.`,
-    '',
-    'Theory subjects, each 5 classes a week of 50 minutes:',
-    ...Object.keys(theory).flatMap((s) => letters.map((section, i) => line(`[${s}]`, section, i, s))),
-    '',
-    ...(project
-      ? [
-          'Labs:',
-          ...labs.flatMap((s, n) => lab(s, n, ', each once a week for 150 minutes (3 periods together).')),
-          ...letters.map((section, i) => line(`[${project[0]}] Special Lab`, section, i, project[1],
-            ` in [Project Lab${i > 2 ? ' 2' : ''}], each once a week for 200 minutes (4 consecutive periods together).`)),
-        ]
-      : ['Labs, each once a week for 150 minutes (3 periods together):', ...labs.flatMap((s, n) => lab(s, n))]),
-    '',
-    'Every section also has:',
-    '- Sports: once a week for 100 minutes (2 periods together)',
-    '- Library: 2 classes a week of 50 minutes',
-    meeting[1] === 1
-      ? `- ${meeting[0]}: once a week for 50 minutes, conducted by the respective section mentor.`
-      : `- ${meeting[0]}: ${meeting[1]} classes a week of 50 minutes.`,
-    'At most 100 minutes of the same theory subject in one day.',
-  ].join('\n')
+function Ready({ woke }) {
+  const [fresh, setFresh] = useState(woke)
+  useEffect(() => {
+    const timer = setTimeout(() => setFresh(false), 7000)
+    return () => clearTimeout(timer)
+  }, [])
+  if (fresh) return <div className={`${card} border-success/60 text-xs text-chalk md:text-sm`}><span className="text-success">{'\u25CF'}</span> Assistant is awake and ready</div>
+  return (
+    <div title="Assistant is ready" className="hidden items-center gap-1.5 rounded-full border border-border bg-panel-raised px-2.5 py-1 text-xs text-mist md:flex">
+      <span className="h-2 w-2 rounded-full bg-success" /><span>Assistant ready</span>
+    </div>
+  )
 }
 
-const BLANK = /\[([^\]\n]+)\]/g
-const LABEL = /^Section [A-Z]: /
-export const blanks = (text) => [...new Set([...text.matchAll(BLANK)].map((m) => m[1]))]
-export const fill = (text, values) => text.replace(BLANK, (whole, key) => values[key]?.replace(/[[\]]/g, '').trim() || whole)
-export const plain = (text) => text.replace(BLANK, (whole, key) => key.replace(LABEL, ''))
-// Teacher names the person has not replaced yet.
-export const samples = (text) => blanks(text).filter((key) => LABEL.test(key))
+export default function EngineStatus() {
+  const { status, since, woke, canOpen } = useSyncExternalStore(subscribe, getEngine)
+  const movable = useDraggable('engine')
+  const busy = useSyncExternalStore(onTasks, getTasks).length > 0 // its card already shows a timer
+  return (
+    <div role="status" className="pointer-events-none fixed left-3 right-3 top-[calc(0.5rem+env(safe-area-inset-top))] z-[60] flex justify-center md:bottom-3 md:left-[5.5rem] md:top-auto md:justify-start">
+      <div ref={movable} className={`pointer-events-auto max-w-full ${busy ? 'max-md:hidden' : ''}`}>
+        {!busy && (status === 'checking' || status === 'waking') && <Waking since={since} canOpen={canOpen} />}
+        {status === 'ready' && <Ready woke={woke} />}
+        {status === 'stuck' && (
+          <div className={`${card} border-warning/60`}>
+            <p className="text-sm text-chalk">The assistant is still asleep.</p>
+            {canOpen && <WakeButton />}
+            <button type="button" onClick={retry} className="min-h-11 rounded-sm border border-border px-4 text-sm text-chalk hover:border-amber">Try again</button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

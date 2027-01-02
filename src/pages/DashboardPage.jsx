@@ -17,14 +17,14 @@ export default function DashboardPage() {
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   return (
-    <AppShell topBarContent={<h1 className="text-sm font-semibold">Home</h1>}>
+    <AppShell>
       <div className="mx-auto max-w-[100rem] space-y-6">
         <section className="rise relative overflow-hidden rounded-2xl border border-border bg-panel p-5 sm:p-8">
           <div className="aurora -right-10 -top-24 h-64 w-64 bg-cat-fest/30" />
           <div className="aurora -bottom-28 left-10 h-64 w-64 bg-amber/25" />
           <div className="relative">
             <p className="text-xs text-mist">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight sm:text-4xl">{hello}, <span className="text-shine">{user?.name?.split(' ')[0] || 'there'}</span></h2>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-4xl">{hello}, <span className="text-shine">{user?.name?.split(' ')[0] || 'there'}</span></h1>
             <p className="mt-2 text-sm text-mist">What shall we plan today?</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:max-w-3xl">
               {ACTIONS.map(({ to, icon: Icon, title, text, main }) => (

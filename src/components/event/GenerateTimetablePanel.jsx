@@ -8,7 +8,7 @@ import FullscreenOverlay from './FullscreenOverlay';
 import PreviewAssistant from './PreviewAssistant';
 import GenerationSummary from './GenerationSummary';
 import TemplatePicker from './TemplatePicker';
-import { plain } from './timetableTemplates';
+import { plain, samples } from './timetableTemplates';
 import { useApi } from '../../hooks/useApi';
 
 const OBJECTIVE_LABELS = {
@@ -49,6 +49,8 @@ export default function GenerateTimetablePanel({ form, onCreated, api = '/api/sc
   const changedSubjects = refined?.changed_subjects || [];
 
   async function handleGenerate() {
+    const left = samples(text).length;
+    if (left && !window.confirm(`${left} teacher names are still the template's examples.\n\nReplace them for a real timetable. Create with the examples anyway?`)) return;
     setReading(null);
     if (!text.trim()) return;
     setLoading(true); setError(null); setOptions(null); setRefined(null); setFocus(null);

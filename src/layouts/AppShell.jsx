@@ -43,9 +43,11 @@ export default function AppShell({ topBarContent, children, inspector, onChatCli
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-          {topBarContent}
-        </header>
+        {topBarContent && (
+          <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+            {topBarContent}
+          </header>
+        )}
         <div className="flex flex-1 overflow-hidden">
           <main className="min-w-0 flex-1 overflow-y-auto p-3 pb-28 sm:p-5 sm:pb-28 md:pb-6">
             {children}

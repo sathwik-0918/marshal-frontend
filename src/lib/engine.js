@@ -7,6 +7,7 @@ const API = '' // same address as the website
 const DIRECT = import.meta.env.VITE_ML_URL
 const FRESH = 9 * 60 * 1000
 const GIVE_UP = 5 * 60 * 1000
+const OFFER = 40 * 1000
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
 let snapshot = { status: 'checking', since: Date.now(), woke: false }
@@ -25,18 +26,39 @@ export const doubt = () => { readyAt = 0 } // something failed: look again next 
 const door = () => (DIRECT ? `${DIRECT.replace(/\/+$/, '')}/health` : load('marshal-wake'))
 const knock = (url) => { if (url) fetch(url, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}) }
 
-// Same as opening the assistant's link by hand, in an invisible frame.
+// The assistant's own page in an invisible frame. The host answers a sleeping service
+// with a loading page that needs its scripts to run, so the frame allows them (it is
+// another origin and still cannot touch this page) and is kept off screen, not hidden.
+let frame = null
+let tab = null
 function visit(url) {
   if (!url || !document.body) return
-  const frame = document.createElement('iframe')
+  frame?.remove()
+  frame = document.createElement('iframe')
   frame.src = url
   frame.title = 'Waking the assistant'
   frame.tabIndex = -1
   frame.setAttribute('aria-hidden', 'true')
-  frame.setAttribute('sandbox', '')
-  frame.style.display = 'none'
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin')
+  frame.style.cssText = 'position:fixed;left:-20px;top:0;width:10px;height:10px;border:0;opacity:0;pointer-events:none'
   document.body.appendChild(frame)
-  setTimeout(() => frame.remove(), 50000)
+}
+
+// Opening the assistant's page for real always wakes it. Needs a tap, so browsers allow it.
+export function openDoor() {
+  const url = door()
+  if (!url) return
+  tab = window.open(url, '_blank')
+  if (tab) tab.opener = null
+  if (snapshot.status === 'stuck') retry() // start watching again
+}
+let visited = 0
+
+function settle() {
+  frame?.remove()
+  frame = null
+  try { tab?.close() } catch { /* the person closed it already */ }
+  tab = null
 }
 
 async function status() {
@@ -57,10 +79,10 @@ export function wake() {
   if (Date.now() - readyAt < FRESH) return Promise.resolve()
   waking ||= (async () => {
     const started = Date.now()
-    if (snapshot.status !== 'ready') set({ status: 'checking', since: started })
+    if (snapshot.status !== 'ready') set({ status: 'checking', since: started, canOpen: false })
     let knocked = 0
     let spent = 0 // only time the page was really running
-    let visited = 0
+    visited = 0
     while (spent < GIVE_UP) {
       const turn = Date.now()
       if (Date.now() - knocked > 25000 && door()) { knock(door()); knocked = Date.now() }
@@ -74,16 +96,19 @@ export function wake() {
         const slept = took > 8000
         if (slept) record('wake', took)
         readyAt = Date.now()
-        set({ status: 'ready', woke: slept })
+        settle()
+        set({ status: 'ready', woke: slept, canOpen: false })
         return
       }
       if (snapshot.status !== 'waking') set({ status: 'waking', since: started })
       if (Date.now() - visited > 60000 && door()) { visit(door()); visited = Date.now() }
+      // Still asleep after a while: offer the one way that always works.
+      if (spent > OFFER && door() && !snapshot.canOpen) set({ canOpen: true })
       await sleep(4000)
       spent += Math.min(Date.now() - turn, 25000)
     }
-    set({ status: 'stuck' })
-    throw new Error('The assistant did not wake up. Check your internet connection and try again.')
+    set({ status: 'stuck', canOpen: Boolean(door()) })
+    throw new Error('The assistant is still asleep. Tap "Wake it now", then try again.')
   })().finally(() => { waking = null })
   return waking
 }

@@ -14,7 +14,8 @@ export default function SchedulesPage() {
   const list = mine.list.filter((s) => (!only || s.status === only) && `${s.name} ${s.location || ''}`.toLowerCase().includes(text));
 
   return (
-    <AppShell topBarContent={<h1 className="text-sm font-semibold">My schedules</h1>}>
+    <AppShell>
+      <h1 className="sr-only">My schedules</h1>
       <div className="mx-auto max-w-[100rem] space-y-4">
         <label className="relative block lg:max-w-xl">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-amber" />

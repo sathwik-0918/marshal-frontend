@@ -135,7 +135,8 @@ export default function CreateSchedulePage() {
   }
 
   return (
-    <AppShell topBarContent={<h1 className="text-sm font-semibold">New schedule</h1>}>
+    <AppShell>
+      <h1 className="sr-only">New schedule</h1>
       <div className={`mx-auto w-full ${mode === 'document' && fileStep === 'preview' ? 'max-w-6xl' : 'max-w-4xl'}`}>
         <style>{`
           @keyframes marshalReviewPulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(227,72,72,0.7); } 50% { box-shadow: 0 0 0 2px rgba(227,72,72,0.2); } }
@@ -160,9 +161,6 @@ export default function CreateSchedulePage() {
         </div>
         {mode === 'document' && fileStep === 'select' && (
           <Panel>
-            <p className="mb-3 rounded-lg border border-amber/50 bg-amber/10 px-3 py-2 text-sm text-chalk">
-              Have the college timetable as a PDF? Upload that PDF itself. Its table is read exactly. Converting it with another AI first can move classes to the wrong period.
-            </p>
             <ScheduleTypeGuide />
             <p className="mb-3 text-xs text-mist">
               Upload a PDF, text, Markdown or CSV file and MARSHAL will read it for you. Write UNDEFINED for anything you don&apos;t know.
